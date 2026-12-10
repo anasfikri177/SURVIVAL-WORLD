@@ -5,6 +5,7 @@ A 3D open-world survival game prototype built with **Godot 4**.
 ## Current prototype
 
 - Procedurally assembled starter forest with atmospheric fog and a filmic tone map.
+- Procedural rolling terrain with generated triangle mesh and matching collision.
 - Distant low-poly mountain skyline and a visual river with rocky banks.
 - A continuous day/night lighting cycle.
 - Third-person camera with first-person toggle.
@@ -49,4 +50,4 @@ A 3D open-world survival game prototype built with **Godot 4**.
 2. Alpha: crafting, shelter building, wildlife, combat, multiplayer tests.
 3. Release: larger world, persistent servers, Windows and Android builds.
 
-> The river and distant mountains are visual environment elements only; swimming, water physics, and terrain elevation are not implemented yet. The day/night cycle is an early lighting prototype. Wildlife, hunting, and food are early prototypes; raw meat is intentionally unsafe to eat. The shelter is currently a visual prototype without full collision/build-placement validation. This repository contains source files only; a playable exported build has not yet been produced or tested.
+> The river is still a visual water surface without swimming or water physics, and the distant mountains are visual skyline elements. The terrain is a first procedural heightfield-style mesh, not a sculpted AAA landscape; swimming, water physics, and terrain elevation are not implemented yet. The day/night cycle is an early lighting prototype. Wildlife, hunting, and food are early prototypes; raw meat is intentionally unsafe to eat. The shelter is currently a visual prototype without full collision/build-placement validation. This repository contains source files only; a playable exported build has not yet been produced or tested.
