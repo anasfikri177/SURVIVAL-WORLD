@@ -17,7 +17,9 @@ A 3D open-world survival game prototype built with **Godot 4**.
 - Collectible wood, stone, and cave ore resources.
 - Starter crafting: make a mining pickaxe from 2 wood, 3 stone, and 2 ore.
 - Mineable cave ore veins: strike each deposit three times with the pickaxe to obtain 2 ore.
-- Craftable stone spear: costs 3 wood, 2 stone, and 1 ore; increases hunting damage from 1 to 2.\n- Five-slot keyboard quickbar: select resources with keys 1–5 and use selected berries or raw meat with R.
+- Craftable stone spear: costs 3 wood, 2 stone, and 1 ore; increases hunting damage from 1 to 2.
+- Five-slot keyboard quickbar: select resources with keys 1–5 and use selected berries or raw meat with R.
+- Inventory bag panel (I) showing resource counts, food, crafted equipment, and the active quickbar slot.
 - Health, hunger, and thirst meters.
 - Collectible berries and raw meat.
 - Basic wildlife: wandering deer that flee from the player.
@@ -48,7 +50,10 @@ A 3D open-world survival game prototype built with **Godot 4**.
 | E | Collect nearby resources |
 | C | Craft a mining pickaxe (2 wood + 3 stone + 2 ore) |
 | M | Mine a targeted cave ore vein (requires pickaxe) |
-| X | Craft a stone spear (3 wood + 2 stone + 1 ore) |\n| 1–5 | Select one of the five quickbar inventory slots |\n| R | Use the selected food item (berries or raw meat) |
+| X | Craft a stone spear (3 wood + 2 stone + 1 ore) |
+| 1–5 | Select one of the five quickbar inventory slots |
+| R | Use the selected food item (berries or raw meat) |
+| I | Open/close the inventory bag panel |
 | F | Hit nearby wildlife |
 | Q | Eat collected food |
 | B | Build a basic shelter (6 wood + 4 stone) |
