@@ -34,6 +34,8 @@ var gear_material: StandardMaterial3D
 var character_visual: Node3D
 var animated_limbs: Array[Node3D] = []
 var character_animation_clock := 0.0
+var touch_directions := {"left": false, "right": false, "forward": false, "back": false}
+var touch_controls_root: Control
 
 func _ready() -> void:
 	add_to_group("player")
@@ -219,10 +221,71 @@ func _create_hud() -> void:
 	inventory_details.add_theme_font_size_override("font_size", 17)
 	inventory_box.add_child(inventory_details)
 
+	_create_touch_controls(layer)
+
+func _create_touch_controls(layer: CanvasLayer) -> void:
+	touch_controls_root = Control.new()
+	touch_controls_root.name = "MobileTouchControls"
+	touch_controls_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	touch_controls_root.mouse_filter = Control.MOUSE_FILTER_PASS
+	touch_controls_root.visible = OS.has_feature("mobile")
+	layer.add_child(touch_controls_root)
+
+	_add_touch_button("▲", Vector2(112, -190), Vector2(66, 66), "forward", true)
+	_add_touch_button("▼", Vector2(112, -54), Vector2(66, 54), "back", true)
+	_add_touch_button("◀", Vector2(42, -122), Vector2(66, 66), "left", true)
+	_add_touch_button("▶", Vector2(182, -122), Vector2(66, 66), "right", true)
+	_add_touch_button("قفز", Vector2(-106, -204), Vector2(88, 66), "jump")
+	_add_touch_button("جمع", Vector2(-202, -126), Vector2(88, 66), "collect")
+	_add_touch_button("هجوم", Vector2(-106, -126), Vector2(88, 66), "attack")
+	_add_touch_button("حقيبة", Vector2(-202, -48), Vector2(88, 58), "inventory")
+
+
+func _add_touch_button(caption: String, offset: Vector2, button_size: Vector2, action: String, movement := false) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = button_size
+	button.size = button_size
+	button.anchor_left = 1.0 if offset.x < 0.0 else 0.0
+	button.anchor_right = button.anchor_left
+	button.anchor_top = 1.0
+	button.anchor_bottom = 1.0
+	button.offset_left = offset.x
+	button.offset_right = offset.x + button_size.x
+	button.offset_top = offset.y
+	button.offset_bottom = offset.y + button_size.y
+	button.add_theme_font_size_override("font_size", 19)
+	button.modulate = Color(1.0, 1.0, 1.0, 0.86)
+	touch_controls_root.add_child(button)
+	if movement:
+		button.button_down.connect(func(): touch_directions[action] = true)
+		button.button_up.connect(func(): touch_directions[action] = false)
+	else:
+		button.pressed.connect(func(): _run_touch_action(action))
+
+
+func _run_touch_action(action: String) -> void:
+	match action:
+		"jump":
+			if is_on_floor():
+				velocity.y = JUMP_VELOCITY
+		"collect":
+			_try_collect()
+		"attack":
+			_try_attack_wildlife()
+		"inventory":
+			_toggle_inventory()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotate_y(-event.relative.x * MOUSE_SENSITIVITY)
 		camera_pitch = clamp(camera_pitch - event.relative.y * MOUSE_SENSITIVITY, -1.15, 1.15)
+		camera_pivot.rotation.x = camera_pitch
+
+	if event is InputEventScreenDrag:
+		rotate_y(-event.relative.x * MOUSE_SENSITIVITY * 1.35)
+		camera_pitch = clamp(camera_pitch - event.relative.y * MOUSE_SENSITIVITY * 1.35, -1.15, 1.15)
 		camera_pivot.rotation.x = camera_pitch
 
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -261,6 +324,8 @@ func _physics_process(delta: float) -> void:
 		velocity.y = JUMP_VELOCITY
 
 	var input_vector := Vector2.ZERO
+	input_vector.x = float(touch_directions["right"]) - float(touch_directions["left"])
+	input_vector.y = float(touch_directions["back"]) - float(touch_directions["forward"])
 	if Input.is_key_pressed(KEY_A):
 		input_vector.x -= 1.0
 	if Input.is_key_pressed(KEY_D):
