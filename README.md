@@ -15,6 +15,8 @@ A 3D open-world survival game prototype built with **Godot 4**.
 - Third-person camera with first-person toggle.
 - Basic WASD movement and jumping.
 - Collectible wood, stone, and cave ore resources.
+- Starter crafting: make a mining pickaxe from 2 wood, 3 stone, and 2 ore.
+- Mineable cave ore veins: strike each deposit three times with the pickaxe to obtain 2 ore.
 - Health, hunger, and thirst meters.
 - Collectible berries and raw meat.
 - Basic wildlife: wandering deer that flee from the player.
@@ -42,7 +44,9 @@ A 3D open-world survival game prototype built with **Godot 4**.
 | Space | Jump |
 | Mouse | Look around |
 | V | Toggle first/third person |
-| E | Collect nearby wood or stone |
+| E | Collect nearby resources |
+| C | Craft a mining pickaxe (2 wood + 3 stone + 2 ore) |
+| M | Mine a targeted cave ore vein (requires pickaxe) |
 | F | Hit nearby wildlife |
 | Q | Eat collected food |
 | B | Build a basic shelter (6 wood + 4 stone) |
