@@ -8,7 +8,8 @@ const INTERACT_DISTANCE := 3.2
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var camera_pitch := 0.0
 var first_person := false
-var inventory := {"حجر": 0, "خشب": 0, "توت": 0, "لحم نيء": 0}
+var inventory := {"حجر": 0, "خشب": 0, "خام": 0, "توت": 0, "لحم نيء": 0}
+var has_pickaxe := false
 var health := 100.0
 var hunger := 100.0
 var thirst := 100.0
@@ -76,7 +77,7 @@ func _create_hud() -> void:
 	hint_label.offset_bottom = -20
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.add_theme_font_size_override("font_size", 17)
-	hint_label.text = "WASD حركة | Space قفز | V كاميرا | E جمع | F ضرب | Q أكل | B مأوى"
+	hint_label.text = "WASD حركة | Space قفز | V كاميرا | E جمع | C صناعة فأس | M تعدين | F ضرب | Q أكل | B مأوى"
 	layer.add_child(hint_label)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -99,6 +100,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_try_attack_wildlife()
 		elif event.keycode == KEY_Q:
 			_eat_food()
+		elif event.keycode == KEY_C:
+			_try_craft_pickaxe()
+		elif event.keycode == KEY_M:
+			_try_mine()
 
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
@@ -164,6 +169,48 @@ func _try_collect() -> void:
 		hint_label.text = "جمعت %s × %d" % [resource_name, amount]
 	else:
 		hint_label.text = "هذا الشيء غير قابل للجمع حالياً."
+
+
+func _try_craft_pickaxe() -> void:
+	if has_pickaxe:
+		hint_label.text = "عندك فأس تعدين بالفعل."
+		return
+	var wood_count := int(inventory.get("خشب", 0))
+	var stone_count := int(inventory.get("حجر", 0))
+	var ore_count := int(inventory.get("خام", 0))
+	if wood_count < 2 or stone_count < 3 or ore_count < 2:
+		hint_label.text = "صناعة فأس التعدين تحتاج 2 خشب و3 حجارة و2 خام."
+		return
+	inventory["خشب"] = wood_count - 2
+	inventory["حجر"] = stone_count - 3
+	inventory["خام"] = ore_count - 2
+	has_pickaxe = true
+	hint_label.text = "صنعت فأس التعدين! اقترب من عرق الخام واضغط M."
+
+func _try_mine() -> void:
+	if not has_pickaxe:
+		hint_label.text = "خاصك تصنع فأس التعدين أولاً بالضغط على C."
+		return
+	var origin := camera.global_position
+	var direction := -camera.global_transform.basis.z
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * INTERACT_DISTANCE)
+	query.exclude = [get_rid()]
+	var result := get_world_3d().direct_space_state.intersect_ray(query)
+	if result.is_empty():
+		hint_label.text = "وجه نظرك نحو عرق الخام داخل الكهف."
+		return
+	var target = result.get("collider")
+	if target is Node and target.is_in_group("mineable"):
+		var remaining := int(target.get_meta("mine_health", 3)) - 1
+		target.set_meta("mine_health", remaining)
+		if remaining <= 0:
+			inventory["خام"] = int(inventory.get("خام", 0)) + 2
+			target.queue_free()
+			hint_label.text = "استخرجت خاماً × 2!"
+		else:
+			hint_label.text = "تضرب عرق الخام... بقيت %d ضربات." % remaining
+	else:
+		hint_label.text = "هذا ليس عرق خام قابل للتعدين."
 
 func _try_attack_wildlife() -> void:
 	var origin := camera.global_position
@@ -235,8 +282,8 @@ func _add_shelter_piece(parent: Node3D, piece_size: Vector3, piece_position: Vec
 	parent.add_child(piece)
 
 func _update_hud() -> void:
-	status_label.text = "SURVIVAL WORLD\nالصحة: %d%%   الجوع: %d%%   العطش: %d%%\nالخشب: %d   الحجارة: %d\nالتوت: %d   اللحم: %d" % [
+	status_label.text = "SURVIVAL WORLD\nالصحة: %d%%   الجوع: %d%%   العطش: %d%%\nالخشب: %d   الحجارة: %d   الخام: %d\nالفأس: %s   التوت: %d   اللحم: %d" % [
 		int(health), int(hunger), int(thirst),
-		int(inventory.get("خشب", 0)), int(inventory.get("حجر", 0)),
-		int(inventory.get("توت", 0)), int(inventory.get("لحم نيء", 0))
+		int(inventory.get("خشب", 0)), int(inventory.get("حجر", 0)), int(inventory.get("خام", 0)),
+		"نعم" if has_pickaxe else "لا", int(inventory.get("توت", 0)), int(inventory.get("لحم نيء", 0))
 	]
