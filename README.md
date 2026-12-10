@@ -20,6 +20,7 @@ A 3D open-world survival game prototype built with **Godot 4**.
 - Craftable stone spear: costs 3 wood, 2 stone, and 1 ore; increases hunting damage from 1 to 2.
 - Five-slot keyboard quickbar: select resources with keys 1–5 and use selected berries or raw meat with R.
 - Inventory bag panel (I) showing resource counts, food, crafted equipment, and the active quickbar slot.
+- Three visual outfit presets (traveler, forest camouflage, desert survivor), cycled with G.
 - Health, hunger, and thirst meters.
 - Collectible berries and raw meat.
 - Basic wildlife: wandering deer that flee from the player.
@@ -54,6 +55,7 @@ A 3D open-world survival game prototype built with **Godot 4**.
 | 1–5 | Select one of the five quickbar inventory slots |
 | R | Use the selected food item (berries or raw meat) |
 | I | Open/close the inventory bag panel |
+| G | Cycle the character's three visual outfit presets |
 | F | Hit nearby wildlife |
 | Q | Eat collected food |
 | B | Build a basic shelter (6 wood + 4 stone) |
