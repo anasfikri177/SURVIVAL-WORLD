@@ -8,7 +8,8 @@ const INTERACT_DISTANCE := 3.2
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var camera_pitch := 0.0
 var first_person := false
-var inventory := {"حجر": 0, "خشب": 0}
+var inventory := {"حجر": 0, "خشب": 0, "توت": 0, "لحم نيء": 0}
+var health := 100.0
 var hunger := 100.0
 var thirst := 100.0
 var survival_clock := 0.0
@@ -19,6 +20,7 @@ var status_label: Label
 var hint_label: Label
 
 func _ready() -> void:
+	add_to_group("player")
 	_create_body()
 	_create_camera()
 	_create_hud()
@@ -74,7 +76,7 @@ func _create_hud() -> void:
 	hint_label.offset_bottom = -20
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.add_theme_font_size_override("font_size", 17)
-	hint_label.text = "WASD حركة | Space قفز | V الكاميرا | E جمع | B بناء مأوى | Esc الفأرة"
+	hint_label.text = "WASD حركة | Space قفز | V كاميرا | E جمع | F ضرب | Q أكل | B مأوى"
 	layer.add_child(hint_label)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -93,6 +95,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_try_collect()
 		elif event.keycode == KEY_B:
 			_try_build_shelter()
+		elif event.keycode == KEY_F:
+			_try_attack_wildlife()
+		elif event.keycode == KEY_Q:
+			_eat_food()
 
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
@@ -125,6 +131,10 @@ func _physics_process(delta: float) -> void:
 		survival_clock = 0.0
 		hunger = maxf(0.0, hunger - 1.0)
 		thirst = maxf(0.0, thirst - 1.5)
+		if hunger <= 0.0 or thirst <= 0.0:
+			health = maxf(0.0, health - 3.0)
+		if health <= 0.0:
+			hint_label.text = "انهارت قواك! انتهت هذه المحاولة التجريبية."
 	_update_hud()
 
 func _update_camera_mode() -> void:
@@ -154,6 +164,37 @@ func _try_collect() -> void:
 		hint_label.text = "جمعت %s × %d" % [resource_name, amount]
 	else:
 		hint_label.text = "هذا الشيء غير قابل للجمع حالياً."
+
+func _try_attack_wildlife() -> void:
+	var origin := camera.global_position
+	var direction := -camera.global_transform.basis.z
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * 3.8)
+	query.exclude = [get_rid()]
+	var result := get_world_3d().direct_space_state.intersect_ray(query)
+	if result.is_empty():
+		hint_label.text = "ما كاين حتى حيوان أمامك."
+		return
+	var target = result.get("collider")
+	if target is Node and target.is_in_group("wildlife"):
+		target.take_damage(1)
+		hint_label.text = "ضربت الحيوان! تابع بحذر."
+	else:
+		hint_label.text = "ما كاين حتى هدف صالح للضرب."
+
+func _eat_food() -> void:
+	if int(inventory.get("توت", 0)) > 0:
+		inventory["توت"] = int(inventory["توت"]) - 1
+		hunger = minf(100.0, hunger + 15.0)
+		thirst = minf(100.0, thirst + 10.0)
+		hint_label.text = "أكلت التوت واستعدت بعض الجوع والعطش."
+	elif int(inventory.get("لحم نيء", 0)) > 0:
+		inventory["لحم نيء"] = int(inventory["لحم نيء"]) - 1
+		hunger = minf(100.0, hunger + 30.0)
+		health = maxf(0.0, health - 4.0)
+		hint_label.text = "أكلت لحماً نيئاً. أشبعك لكنه أضر بصحتك قليلاً."
+	else:
+		hint_label.text = "ما عندك حتى طعام. جمع التوت أو اصطد حيواناً."
+	_update_hud()
 
 func _try_build_shelter() -> void:
 	var wood_count := int(inventory.get("خشب", 0))
@@ -194,6 +235,8 @@ func _add_shelter_piece(parent: Node3D, piece_size: Vector3, piece_position: Vec
 	parent.add_child(piece)
 
 func _update_hud() -> void:
-	status_label.text = "SURVIVAL WORLD\nالجوع: %d%%   العطش: %d%%\nالخشب: %d   الحجارة: %d" % [
-		int(hunger), int(thirst), int(inventory.get("خشب", 0)), int(inventory.get("حجر", 0))
+	status_label.text = "SURVIVAL WORLD\nالصحة: %d%%   الجوع: %d%%   العطش: %d%%\nالخشب: %d   الحجارة: %d\nالتوت: %d   اللحم: %d" % [
+		int(health), int(hunger), int(thirst),
+		int(inventory.get("خشب", 0)), int(inventory.get("حجر", 0)),
+		int(inventory.get("توت", 0)), int(inventory.get("لحم نيء", 0))
 	]
