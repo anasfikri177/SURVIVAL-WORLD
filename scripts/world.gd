@@ -13,6 +13,7 @@ const DAY_LENGTH := 300.0
 func _ready() -> void:
 	_build_environment()
 	_build_ground()
+	_build_puddles()
 	_build_mountains()
 	_build_river()
 	_build_forest()
@@ -96,6 +97,7 @@ func _build_ground() -> void:
 	var terrain_mesh := surface.commit()
 	var terrain := MeshInstance3D.new()
 	terrain.name = "UnevenForestTerrain"
+	terrain.add_to_group("weather_wettable")
 	terrain.mesh = terrain_mesh
 	var ground_material := StandardMaterial3D.new()
 	ground_material.albedo_color = Color(0.23, 0.34, 0.18)
@@ -113,6 +115,34 @@ func _build_ground() -> void:
 	ground_body.add_child(collision)
 	add_child(ground_body)
 
+
+func _build_puddles() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7112026
+	var puddle_mesh := SphereMesh.new()
+	puddle_mesh.radius = 1.0
+	puddle_mesh.height = 0.06
+	puddle_mesh.radial_segments = 16
+	puddle_mesh.rings = 4
+	var puddle_material := StandardMaterial3D.new()
+	puddle_material.albedo_color = Color(0.16, 0.27, 0.31, 0.72)
+	puddle_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	puddle_material.roughness = 0.12
+	puddle_material.metallic = 0.12
+	for i in range(24):
+		var x := rng.randf_range(-78.0, 78.0)
+		var z := rng.randf_range(-78.0, 78.0)
+		if absf(x - 24.0) < 8.0 or Vector2(x, z).length() < 10.0:
+			x -= 16.0
+		var puddle := MeshInstance3D.new()
+		puddle.name = "RainPuddle_%02d" % i
+		puddle.add_to_group("rain_puddles")
+		puddle.mesh = puddle_mesh
+		puddle.material_override = puddle_material
+		puddle.scale = Vector3(rng.randf_range(0.65, 1.5), 1.0, rng.randf_range(0.55, 1.2))
+		puddle.position = Vector3(x, _terrain_height(x, z) + 0.045, z)
+		puddle.visible = false
+		add_child(puddle)
 
 func _build_mountains() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -170,7 +200,8 @@ func _build_river() -> void:
 func _make_wind_material(color: Color) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = WIND_SHADER
-	material.set_shader_parameter("foliage_color", color)\n\tmaterial.set_shader_parameter("wind_strength", 0.075)
+	material.set_shader_parameter("foliage_color", color)
+\tmaterial.set_shader_parameter("wind_strength", 0.075)
 	material.set_shader_parameter("wind_speed", 1.25)
 	return material
 
