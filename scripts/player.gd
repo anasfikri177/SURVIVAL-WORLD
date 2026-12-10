@@ -24,6 +24,10 @@ var status_label: Label
 var hint_label: Label
 var inventory_panel: PanelContainer
 var inventory_details: Label
+var outfit_index := 0
+var outfit_names := ["رحّالة", "تمويه الغابة", "ناجي صحراوي"]
+var body_material: StandardMaterial3D
+var vest_material: StandardMaterial3D
 
 func _ready() -> void:
 	add_to_group("player")
@@ -47,10 +51,21 @@ func _create_body() -> void:
 	capsule_mesh.height = 1.8
 	body_mesh.mesh = capsule_mesh
 	body_mesh.position.y = 0.9
-	var body_material := StandardMaterial3D.new()
+	body_material = StandardMaterial3D.new()
 	body_material.albedo_color = Color(0.22, 0.34, 0.42)
 	body_mesh.material_override = body_material
 	add_child(body_mesh)
+
+	var vest_mesh := MeshInstance3D.new()
+	var vest_shape := BoxMesh.new()
+	vest_shape.size = Vector3(0.72, 0.72, 0.48)
+	vest_mesh.mesh = vest_shape
+	vest_mesh.position = Vector3(0.0, 1.12, -0.015)
+	vest_material = StandardMaterial3D.new()
+	vest_material.roughness = 0.95
+	vest_mesh.material_override = vest_material
+	add_child(vest_mesh)
+	_apply_outfit()
 
 func _create_camera() -> void:
 	camera_pivot = Node3D.new()
@@ -82,7 +97,7 @@ func _create_hud() -> void:
 	hint_label.offset_bottom = -20
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.add_theme_font_size_override("font_size", 17)
-	hint_label.text = "WASD حركة | Space قفز | V كاميرا | E جمع | C صناعة فأس | X صناعة رمح | M تعدين | F هجوم | 1-5 اختيار خانة | R استعمال | Q أكل سريع | I الحقيبة | B مأوى"
+	hint_label.text = "WASD حركة | Space قفز | V كاميرا | E جمع | C صناعة فأس | X صناعة رمح | M تعدين | F هجوم | 1-5 اختيار خانة | R استعمال | Q أكل سريع | I الحقيبة | G تغيير الملابس | B مأوى"
 	layer.add_child(hint_label)
 
 	inventory_panel = PanelContainer.new()
@@ -143,6 +158,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_use_selected_item()
 		elif event.keycode == KEY_I:
 			_toggle_inventory()
+		elif event.keycode == KEY_G:
+			_cycle_outfit()
 
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
@@ -285,6 +302,18 @@ func _try_attack_wildlife() -> void:
 		hint_label.text = "ما كاين حتى هدف صالح للضرب."
 
 
+func _cycle_outfit() -> void:
+	outfit_index = (outfit_index + 1) % outfit_names.size()
+	_apply_outfit()
+	hint_label.text = "المظهر الجديد: %s" % outfit_names[outfit_index]
+	_update_hud()
+
+func _apply_outfit() -> void:
+	var body_colors := [Color(0.22, 0.34, 0.42), Color(0.16, 0.28, 0.17), Color(0.48, 0.34, 0.20)]
+	var vest_colors := [Color(0.12, 0.16, 0.20), Color(0.10, 0.20, 0.11), Color(0.34, 0.25, 0.14)]
+	body_material.albedo_color = body_colors[outfit_index]
+	vest_material.albedo_color = vest_colors[outfit_index]
+
 func _toggle_inventory() -> void:
 	inventory_panel.visible = not inventory_panel.visible
 	if inventory_panel.visible:
@@ -374,10 +403,10 @@ func _add_shelter_piece(parent: Node3D, piece_size: Vector3, piece_position: Vec
 
 func _update_hud() -> void:
 	if inventory_details != null:
-		inventory_details.text = "الموارد\nخشب: %d    حجر: %d    خام: %d\n\nالطعام\nتوت: %d    لحم نيء: %d\n\nالمعدات\nفأس التعدين: %s\nالرمح الحجري: %s\n\nالخانة النشطة: %d - %s" % [
+		inventory_details.text = "الموارد\nخشب: %d    حجر: %d    خام: %d\n\nالطعام\nتوت: %d    لحم نيء: %d\n\nالمعدات\nفأس التعدين: %s\nالرمح الحجري: %s\n\nالملابس: %s\n\nالخانة النشطة: %d - %s" % [
 			int(inventory.get("خشب", 0)), int(inventory.get("حجر", 0)), int(inventory.get("خام", 0)),
 			int(inventory.get("توت", 0)), int(inventory.get("لحم نيء", 0)),
-			"مملوك" if has_pickaxe else "غير متوفر", "مملوك" if has_spear else "غير متوفر",
+			"مملوك" if has_pickaxe else "غير متوفر", "مملوك" if has_spear else "غير متوفر", outfit_names[outfit_index],
 			selected_slot + 1, quickbar_items[selected_slot]
 		]
 	status_label.text = "SURVIVAL WORLD\nالصحة: %d%%   الجوع: %d%%   العطش: %d%%\nالخانة %d: %s × %d\nالخشب: %d   الحجارة: %d   الخام: %d\nالفأس: %s   الرمح: %s   التوت: %d   اللحم: %d" % [
