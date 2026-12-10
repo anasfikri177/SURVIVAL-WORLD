@@ -20,7 +20,7 @@ A 3D open-world survival game prototype built with **Godot 4**.
 - Craftable stone spear: costs 3 wood, 2 stone, and 1 ore; increases hunting damage from 1 to 2.
 - Five-slot keyboard quickbar: select resources with keys 1–5 and use selected berries or raw meat with R.
 - Inventory bag panel (I) showing resource counts, food, crafted equipment, and the active quickbar slot.
-- Enhanced procedural survivor character with a field cap and brim, visible facial features, neck gaiter, layered chest webbing, reinforced vest seams, shoulder and hip pouches, backpack attachments, knee guards, detailed boot soles, glove cuffs, articulated limbs, and a lightweight walk cycle. This remains a procedural prototype mesh, not a scanned or rigged production character.
+- Enhanced procedural survivor character with a field cap and brim, visible facial features, neck gaiter, layered chest webbing, reinforced vest seams, shoulder and hip pouches, backpack attachments, knee guards, detailed boot soles, glove cuffs, articulated limbs, and a lightweight walk cycle. Locomotion now adds subtle upper-body counter-swing, idle breathing, and camera step-bob while keeping the collision body stable. This remains a procedural prototype mesh, not a scanned or rigged production character.
 - Three visual outfit color presets (traveler, forest camouflage, desert survivor), cycled with G; these are material variations, not separate modeled clothing sets.
 - Health, hunger, and thirst meters.
 - Collectible berries and raw meat.
