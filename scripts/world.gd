@@ -1,6 +1,7 @@
 extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
+const WILDLIFE_SCRIPT = preload("res://scripts/wildlife.gd")
 
 func _ready() -> void:
 	_build_environment()
@@ -8,6 +9,8 @@ func _ready() -> void:
 	_build_forest()
 	_build_resources()
 	_spawn_player()
+	_spawn_wildlife()
+	_spawn_berries()
 
 func _build_environment() -> void:
 	var world_env := WorldEnvironment.new()
@@ -150,3 +153,42 @@ func _spawn_player() -> void:
 	player.set_script(PLAYER_SCRIPT)
 	player.position = Vector3(0.0, 1.2, 0.0)
 	add_child(player)
+
+func _spawn_wildlife() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7712
+	for i in range(5):
+		var deer := CharacterBody3D.new()
+		deer.name = "WildDeer_%d" % i
+		deer.set_script(WILDLIFE_SCRIPT)
+		deer.position = Vector3(rng.randf_range(-38.0, 38.0), 0.1, rng.randf_range(-38.0, 38.0))
+		add_child(deer)
+
+func _spawn_berries() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3351
+	for i in range(16):
+		var berry := StaticBody3D.new()
+		berry.name = "WildBerries"
+		berry.add_to_group("collectible")
+		berry.set_meta("resource_name", "توت")
+		berry.set_meta("amount", 1)
+
+		var mesh := MeshInstance3D.new()
+		var berry_mesh := SphereMesh.new()
+		berry_mesh.radius = 0.25
+		berry_mesh.height = 0.3
+		mesh.mesh = berry_mesh
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(0.42, 0.08, 0.22)
+		mesh.material_override = material
+		berry.add_child(mesh)
+
+		var collision := CollisionShape3D.new()
+		var shape := SphereShape3D.new()
+		shape.radius = 0.3
+		collision.shape = shape
+		berry.add_child(collision)
+
+		berry.position = Vector3(rng.randf_range(-48.0, 48.0), 0.3, rng.randf_range(-48.0, 48.0))
+		add_child(berry)
