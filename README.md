@@ -28,6 +28,11 @@ A 3D open-world survival game prototype built with **Godot 4**.
 - Basic shelter construction (cost: 6 wood + 4 stone).
 - Desktop keyboard and mouse controls.
 
+## Visual fidelity standard
+
+- Approved reference images must be converted into real game assets and validated in Godot; concept images are not evidence of implementation.
+- See [docs/VISUAL_FIDELITY.md](docs/VISUAL_FIDELITY.md) for the reference-to-game pipeline, asset folder conventions, quality gates, and current placeholder status.
+
 ## Requirements
 
 - Godot Engine 4.3 or newer.
