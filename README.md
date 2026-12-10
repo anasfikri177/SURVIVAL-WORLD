@@ -4,7 +4,7 @@ A 3D open-world survival game prototype built with **Godot 4**.
 
 ## Current prototype
 
-- Procedurally assembled starter forest with atmospheric fog and a filmic tone map.
+- Procedurally assembled starter forest with layered multi-cluster canopies, tapered trunks, exposed roots, raised bark ridges, varied foliage colors, atmospheric fog, and a filmic tone map.
 - Instanced forest-floor detail: 1,800 grass blades and 95 shrub instances.
 - Rain puddle visuals and wet-ground appearance during rain and storms.
 - Animated wind shader gently sways tree crowns, grass, and shrubs.
@@ -73,4 +73,4 @@ A 3D open-world survival game prototype built with **Godot 4**.
 2. Alpha: crafting, shelter building, wildlife, combat, multiplayer tests.
 3. Release: larger world, persistent servers, Windows and Android builds.
 
-> Grass and shrubs are simple instanced prototype meshes, not scanned high-detail foliage assets. The river is still a visual water surface without swimming or water physics, and the distant mountains are visual skyline elements. The terrain is a first procedural heightfield-style mesh, not a sculpted AAA landscape; swimming, water physics, and terrain elevation are not implemented yet. The day/night cycle is an early lighting prototype. Wildlife, hunting, and food are early prototypes; raw meat is intentionally unsafe to eat. The shelter is currently a visual prototype without full collision/build-placement validation. This repository contains source files only; a playable exported build has not yet been produced or tested.
+ > Trees, grass, and shrubs are procedural prototype geometry, not scanned or hand-authored production foliage assets. The river is still a visual water surface without swimming or water physics, and the distant mountains are visual skyline elements. The terrain is a first procedural heightfield-style mesh, not a sculpted AAA landscape; swimming, water physics, and terrain elevation are not implemented yet. The day/night cycle is an early lighting prototype. Wildlife, hunting, and food are early prototypes; raw meat is intentionally unsafe to eat. The shelter is currently a visual prototype without full collision/build-placement validation. This repository contains source files only; a playable exported build has not yet been produced or tested.
