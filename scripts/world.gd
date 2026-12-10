@@ -148,20 +148,77 @@ func _build_puddles() -> void:
 func _build_mountains() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4182
-	for i in range(12):
-		var mountain := MeshInstance3D.new()
-		var shape := ConeMesh.new()
-		shape.bottom_radius = rng.randf_range(10.0, 18.0)
-		shape.top_radius = 0.8
-		shape.height = rng.randf_range(22.0, 38.0)
-		shape.radial_segments = 7
-		mountain.mesh = shape
-		mountain.position = Vector3(rng.randf_range(-105.0, 105.0), shape.height * 0.5 - 2.0, rng.randf_range(-105.0, 105.0))
-		var material := StandardMaterial3D.new()
-		material.albedo_color = Color(0.20, 0.27, 0.25).lerp(Color(0.38, 0.40, 0.36), rng.randf())
-		material.roughness = 1.0
-		mountain.material_override = material
+	var rock_palette := [
+		Color(0.16, 0.20, 0.20),
+		Color(0.22, 0.25, 0.24),
+		Color(0.29, 0.30, 0.27),
+		Color(0.34, 0.34, 0.30)
+	]
+
+	for mountain_index in range(12):
+		var mountain := Node3D.new()
+		mountain.name = "DistantMountain_%02d" % mountain_index
+		var mountain_x := rng.randf_range(-112.0, 112.0)
+		var mountain_z := rng.randf_range(-112.0, 112.0)
+		mountain.position = Vector3(mountain_x, 0.0, mountain_z)
+		mountain.rotation.y = rng.randf_range(0.0, TAU)
+
+		var width := rng.randf_range(13.0, 21.0)
+		var height := rng.randf_range(25.0, 42.0)
+		var depth := rng.randf_range(12.0, 19.0)
+		var stone: Color = rock_palette[rng.randi_range(0, rock_palette.size() - 1)]
+
+		# Broad irregular massif forms the mountain's lower silhouette.
+		var massif := MeshInstance3D.new()
+		var massif_mesh := SphereMesh.new()
+		massif_mesh.radial_segments = 9
+		massif_mesh.rings = 5
+		massif_mesh.radius = 1.0
+		massif_mesh.height = 1.7
+		massif.mesh = massif_mesh
+		massif.position.y = height * 0.25
+		massif.scale = Vector3(width, height * 0.42, depth)
+		massif.material_override = _make_rock_material(stone)
+		mountain.add_child(massif)
+
+		# Several angular shoulders prevent the range reading as a row of cones.
+		for shoulder_index in range(3):
+			var shoulder := MeshInstance3D.new()
+			var shoulder_mesh := SphereMesh.new()
+			shoulder_mesh.radial_segments = 7
+			shoulder_mesh.rings = 4
+			shoulder_mesh.radius = 1.0
+			shoulder_mesh.height = 1.4
+			shoulder.mesh = shoulder_mesh
+			var shoulder_angle := float(shoulder_index) * TAU / 3.0 + rng.randf_range(-0.25, 0.25)
+			var shoulder_size := rng.randf_range(0.42, 0.68)
+			shoulder.position = Vector3(cos(shoulder_angle) * width * 0.48, height * rng.randf_range(0.28, 0.43), sin(shoulder_angle) * depth * 0.48)
+			shoulder.scale = Vector3(width * shoulder_size, height * shoulder_size * 0.72, depth * shoulder_size)
+			shoulder.material_override = _make_rock_material(stone.lightened(rng.randf_range(-0.04, 0.08)))
+			mountain.add_child(shoulder)
+
+		# A faceted summit gives each mountain a distinct high point.
+		var summit := MeshInstance3D.new()
+		var summit_mesh := ConeMesh.new()
+		summit_mesh.bottom_radius = rng.randf_range(5.0, 8.5)
+		summit_mesh.top_radius = rng.randf_range(0.15, 0.65)
+		summit_mesh.height = height * rng.randf_range(0.48, 0.66)
+		summit_mesh.radial_segments = 7
+		summit.mesh = summit_mesh
+		summit.position.y = height * 0.55
+		summit.rotation.y = rng.randf_range(0.0, TAU)
+		summit.material_override = _make_rock_material(stone.darkened(0.08))
+		mountain.add_child(summit)
+
 		add_child(mountain)
+
+
+func _make_rock_material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.96
+	material.metallic = 0.0
+	return material
 
 
 func _build_cave() -> void:
