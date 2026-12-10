@@ -27,7 +27,7 @@ A 3D open-world survival game prototype built with **Godot 4**.
 - Basic wildlife: wandering deer that flee from the player.
 - Basic hunting with F and eating with Q.
 - Basic shelter construction (cost: 6 wood + 4 stone).
-- Desktop keyboard and mouse controls.
+- Desktop keyboard and mouse controls, plus an initial Android touch HUD with hold-to-move directional pads, touch camera drag, jump, collect, attack, and inventory buttons.
 
 ## Visual fidelity standard
 
@@ -51,8 +51,8 @@ A 3D open-world survival game prototype built with **Godot 4**.
 | Key | Action |
 |---|---|
 | W A S D | Move |
-| Space | Jump |
-| Mouse | Look around |
+| Space / mobile Jump button | Jump |
+| Mouse / touch drag | Look around |
 | V | Toggle first/third person |
 | E | Collect nearby resources |
 | C | Craft a mining pickaxe (2 wood + 3 stone + 2 ore) |
