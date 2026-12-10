@@ -128,9 +128,10 @@ func _physics_process(delta: float) -> void:
 func _update_camera_mode() -> void:
 	if first_person:
 		camera.position = Vector3.ZERO
+		camera.rotation = Vector3.ZERO
 	else:
 		camera.position = Vector3(0.0, 0.35, 4.2)
-		camera.look_at(Vector3(0.0, 0.2, -4.0), Vector3.UP)
+		camera.rotation = Vector3(0.0, PI, 0.0)
 
 func _try_collect() -> void:
 	var origin := camera.global_position
