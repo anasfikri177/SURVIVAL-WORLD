@@ -8,7 +8,7 @@ var rng := RandomNumberGenerator.new()
 var weather_timer := 0.0
 var weather_duration := 100.0
 var weather_state := "clear"
-var rain: GPUParticles3D
+var rain: CPUParticles3D
 var sun: DirectionalLight3D
 var environment: Environment
 var player: Node3D
@@ -29,7 +29,7 @@ func _ready() -> void:
 	_set_weather("clear")
 
 func _create_rain() -> void:
-	rain = GPUParticles3D.new()
+	rain = CPUParticles3D.new()
 	rain.name = "RainParticles"
 	rain.amount = RAIN_AMOUNT
 	rain.lifetime = 1.4
@@ -56,7 +56,7 @@ func _create_rain() -> void:
 	drop_material.albedo_color = Color(0.66, 0.79, 0.9, 0.72)
 	drop_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	drop.material = drop_material
-	rain.draw_pass_1 = drop
+	rain.mesh = drop
 	add_child(rain)
 
 func _process(delta: float) -> void:
@@ -67,6 +67,8 @@ func _process(delta: float) -> void:
 		weather_timer = 0.0
 		weather_duration = rng.randf_range(WEATHER_DURATION_MIN, WEATHER_DURATION_MAX)
 		_choose_next_weather()
+	if weather_state == "storm" and storm_flash_timer <= 0.0 and rng.randf() < delta * 0.025:
+		storm_flash_timer = 0.24
 	if storm_flash_timer > 0.0:
 		storm_flash_timer -= delta
 		if sun:
