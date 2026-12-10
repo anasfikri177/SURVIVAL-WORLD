@@ -2,6 +2,7 @@ extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 const WILDLIFE_SCRIPT = preload("res://scripts/wildlife.gd")
+const WEATHER_SCRIPT = preload("res://scripts/weather.gd")
 
 var world_environment: Environment
 var sun_light: DirectionalLight3D
@@ -19,6 +20,7 @@ func _ready() -> void:
 	_spawn_player()
 	_spawn_wildlife()
 	_spawn_berries()
+	_build_weather()
 
 func _build_environment() -> void:
 	var world_env := WorldEnvironment.new()
@@ -41,6 +43,7 @@ func _build_environment() -> void:
 	environment.fog_density = 0.006
 	environment.fog_sky_affect = 0.35
 	world_environment = environment
+	world_env.name = "WorldEnvironment"
 	world_env.environment = environment
 	add_child(world_env)
 
@@ -368,3 +371,9 @@ func _spawn_berries() -> void:
 		var berry_z := rng.randf_range(-48.0, 48.0)
 		berry.position = Vector3(berry_x, _terrain_height(berry_x, berry_z) + 0.3, berry_z)
 		add_child(berry)
+
+func _build_weather() -> void:
+	var weather := Node3D.new()
+	weather.name = "DynamicWeather"
+	weather.set_script(WEATHER_SCRIPT)
+	add_child(weather)
