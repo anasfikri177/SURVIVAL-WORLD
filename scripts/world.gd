@@ -116,6 +116,34 @@ func _build_resources() -> void:
 		node.position = Vector3(rng.randf_range(-35.0, 35.0), 0.4, rng.randf_range(-35.0, 35.0))
 		add_child(node)
 
+	for i in range(22):
+		var wood_node := StaticBody3D.new()
+		wood_node.name = "Resource_Wood"
+		wood_node.add_to_group("collectible")
+		wood_node.set_meta("resource_name", "خشب")
+		wood_node.set_meta("amount", 1)
+
+		var wood_mesh := MeshInstance3D.new()
+		var stump := CylinderMesh.new()
+		stump.top_radius = 0.28
+		stump.bottom_radius = 0.34
+		stump.height = 0.85
+		wood_mesh.mesh = stump
+		var wood_mat := StandardMaterial3D.new()
+		wood_mat.albedo_color = Color(0.36, 0.20, 0.09)
+		wood_mesh.material_override = wood_mat
+		wood_node.add_child(wood_mesh)
+
+		var wood_collision := CollisionShape3D.new()
+		var wood_shape := CylinderShape3D.new()
+		wood_shape.radius = 0.35
+		wood_shape.height = 0.9
+		wood_collision.shape = wood_shape
+		wood_node.add_child(wood_collision)
+
+		wood_node.position = Vector3(rng.randf_range(-42.0, 42.0), 0.45, rng.randf_range(-42.0, 42.0))
+		add_child(wood_node)
+
 func _spawn_player() -> void:
 	var player := CharacterBody3D.new()
 	player.name = "Player"
