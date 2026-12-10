@@ -36,7 +36,7 @@ The shipped in-game result must match the approved reference as closely as techn
 
 ## Current prototype status
 
-The current repository still uses procedural primitive geometry for the player, foliage, distant mountains, river surface, and several props. The three outfit presets currently change material colors; they are **not** separate modeled outfits. These are placeholders, not reference-matched final assets.
+The current repository still uses procedural primitive geometry for the player, foliage, distant mountains, river surface, and several props. The player now has three selectable procedural hair silhouettes and a separately toggleable field cap, while the three outfit presets still change material colors rather than separate modeled outfits. These are customization prototypes, not reference-matched final assets.
 
 No approved source reference files or production 3D asset pack are currently stored in this repository. Exact visual matching therefore cannot honestly be claimed yet. The Godot project must be run and screenshots captured before any in-engine match can be approved.
 
