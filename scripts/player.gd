@@ -1,0 +1,158 @@
+extends CharacterBody3D
+
+const WALK_SPEED := 6.0
+const JUMP_VELOCITY := 4.5
+const MOUSE_SENSITIVITY := 0.0025
+const INTERACT_DISTANCE := 3.2
+
+var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+var camera_pitch := 0.0
+var first_person := false
+var inventory := {"حجر": 0}
+var hunger := 100.0
+var thirst := 100.0
+var survival_clock := 0.0
+
+var camera_pivot: Node3D
+var camera: Camera3D
+var status_label: Label
+var hint_label: Label
+
+func _ready() -> void:
+	_create_body()
+	_create_camera()
+	_create_hud()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _create_body() -> void:
+	var collider := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.42
+	capsule.height = 1.8
+	collider.shape = capsule
+	collider.position.y = 0.9
+	add_child(collider)
+
+	var body_mesh := MeshInstance3D.new()
+	var capsule_mesh := CapsuleMesh.new()
+	capsule_mesh.radius = 0.42
+	capsule_mesh.height = 1.8
+	body_mesh.mesh = capsule_mesh
+	body_mesh.position.y = 0.9
+	var body_material := StandardMaterial3D.new()
+	body_material.albedo_color = Color(0.22, 0.34, 0.42)
+	body_mesh.material_override = body_material
+	add_child(body_mesh)
+
+func _create_camera() -> void:
+	camera_pivot = Node3D.new()
+	camera_pivot.position.y = 1.55
+	add_child(camera_pivot)
+
+	camera = Camera3D.new()
+	camera.current = true
+	camera_pivot.add_child(camera)
+	_update_camera_mode()
+
+func _create_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+
+	status_label = Label.new()
+	status_label.position = Vector2(18, 16)
+	status_label.add_theme_font_size_override("font_size", 20)
+	layer.add_child(status_label)
+
+	hint_label = Label.new()
+	hint_label.anchor_left = 0.5
+	hint_label.anchor_top = 1.0
+	hint_label.anchor_right = 0.5
+	hint_label.anchor_bottom = 1.0
+	hint_label.offset_left = -260
+	hint_label.offset_top = -58
+	hint_label.offset_right = 260
+	hint_label.offset_bottom = -20
+	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_label.add_theme_font_size_override("font_size", 17)
+	hint_label.text = "WASD حركة  |  Space قفز  |  V تبديل الكاميرا  |  E جمع الموارد  |  Esc تحرير الفأرة"
+	layer.add_child(hint_label)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		rotate_y(-event.relative.x * MOUSE_SENSITIVITY)
+		camera_pitch = clamp(camera_pitch - event.relative.y * MOUSE_SENSITIVITY, -1.15, 1.15)
+		camera_pivot.rotation.x = camera_pitch
+
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
+		elif event.keycode == KEY_V:
+			first_person = not first_person
+			_update_camera_mode()
+		elif event.keycode == KEY_E:
+			_try_collect()
+
+func _physics_process(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= gravity * delta
+	elif Input.is_key_pressed(KEY_SPACE):
+		velocity.y = JUMP_VELOCITY
+
+	var input_vector := Vector2.ZERO
+	if Input.is_key_pressed(KEY_A):
+		input_vector.x -= 1.0
+	if Input.is_key_pressed(KEY_D):
+		input_vector.x += 1.0
+	if Input.is_key_pressed(KEY_W):
+		input_vector.y -= 1.0
+	if Input.is_key_pressed(KEY_S):
+		input_vector.y += 1.0
+
+	var direction := (transform.basis * Vector3(input_vector.x, 0.0, input_vector.y)).normalized()
+	if direction.length() > 0.0:
+		velocity.x = direction.x * WALK_SPEED
+		velocity.z = direction.z * WALK_SPEED
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, WALK_SPEED)
+		velocity.z = move_toward(velocity.z, 0.0, WALK_SPEED)
+
+	move_and_slide()
+
+	survival_clock += delta
+	if survival_clock >= 12.0:
+		survival_clock = 0.0
+		hunger = maxf(0.0, hunger - 1.0)
+		thirst = maxf(0.0, thirst - 1.5)
+	_update_hud()
+
+func _update_camera_mode() -> void:
+	if first_person:
+		camera.position = Vector3.ZERO
+	else:
+		camera.position = Vector3(0.0, 0.35, 4.2)
+		camera.look_at(Vector3(0.0, 0.2, -4.0), Vector3.UP)
+
+func _try_collect() -> void:
+	var origin := camera.global_position
+	var direction := -camera.global_transform.basis.z
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * INTERACT_DISTANCE)
+	query.exclude = [get_rid()]
+	var result := get_world_3d().direct_space_state.intersect_ray(query)
+	if result.is_empty():
+		hint_label.text = "ما كاين حتى مورد قريب. قرب من الحجر وجرّب E."
+		return
+
+	var target = result.get("collider")
+	if target is Node and target.is_in_group("collectible"):
+		var resource_name: String = str(target.get_meta("resource_name", "مورد"))
+		var amount: int = int(target.get_meta("amount", 1))
+		inventory[resource_name] = int(inventory.get(resource_name, 0)) + amount
+		target.queue_free()
+		hint_label.text = "جمعت %s × %d" % [resource_name, amount]
+	else:
+		hint_label.text = "هذا الشيء غير قابل للجمع حالياً."
+
+func _update_hud() -> void:
+	status_label.text = "SURVIVAL WORLD\nالجوع: %d%%   العطش: %d%%\nالحجارة: %d" % [
+		int(hunger), int(thirst), int(inventory.get("حجر", 0))
+	]
