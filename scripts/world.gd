@@ -19,6 +19,7 @@ func _ready() -> void:
 	_build_river()
 	_build_forest()
 	_build_ground_cover()
+	_build_rock_scatter()
 	_build_resources()
 	_spawn_player()
 	_spawn_wildlife()
@@ -548,6 +549,51 @@ func _build_ground_cover() -> void:
 	shrub_material.roughness = 1.0
 	shrub_instance.material_override = _make_wind_material(Color(0.12, 0.28, 0.10))
 	add_child(shrub_instance)
+
+func _build_rock_scatter() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 731904
+	var rock_sizes := [
+		{"count": 28, "base": 1.25, "spread": 0.7, "color": Color(0.25, 0.28, 0.27)},
+		{"count": 58, "base": 0.62, "spread": 0.42, "color": Color(0.31, 0.32, 0.29)},
+		{"count": 110, "base": 0.22, "spread": 0.18, "color": Color(0.36, 0.35, 0.31)}
+	]
+
+	for batch_index in range(rock_sizes.size()):
+		var settings: Dictionary = rock_sizes[batch_index]
+		var rock_mesh := SphereMesh.new()
+		rock_mesh.radial_segments = 7 if batch_index == 0 else 6
+		rock_mesh.rings = 4
+		rock_mesh.radius = 1.0
+		rock_mesh.height = 1.65
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.mesh = rock_mesh
+		var count: int = settings["count"]
+		multimesh.instance_count = count
+
+		for instance_index in range(count):
+			var x := rng.randf_range(-86.0, 86.0)
+			var z := rng.randf_range(-86.0, 86.0)
+			var tries := 0
+			while (Vector2(x, z).length() < 11.0 or absf(x - 24.0) < 7.5) and tries < 8:
+				x = rng.randf_range(-86.0, 86.0)
+				z = rng.randf_range(-86.0, 86.0)
+				tries += 1
+
+			var size := float(settings["base"]) + rng.randf_range(-float(settings["spread"]), float(settings["spread"]))
+			size = maxf(0.12, size)
+			var rock_scale := Vector3(size * rng.randf_range(0.85, 1.3), size * rng.randf_range(0.55, 0.9), size * rng.randf_range(0.8, 1.25))
+			var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(rock_scale)
+			var position := Vector3(x, _terrain_height(x, z) + rock_scale.y * 0.38, z)
+			multimesh.set_instance_transform(instance_index, Transform3D(basis, position))
+
+		var rock_instance := MultiMeshInstance3D.new()
+		rock_instance.name = ["LargeForestBoulders", "ScatteredStones", "GroundPebbles"][batch_index]
+		rock_instance.multimesh = multimesh
+		var material := _make_rock_material(settings["color"])
+		rock_instance.material_override = material
+		add_child(rock_instance)
 
 func _build_resources() -> void:
 	var rng := RandomNumberGenerator.new()
