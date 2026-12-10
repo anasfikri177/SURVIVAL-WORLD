@@ -189,14 +189,25 @@ func _animate_character(delta: float) -> void:
 	character_animation_clock += delta
 	var movement := Vector2(velocity.x, velocity.z).length()
 	var walk_amount := clampf(movement / WALK_SPEED, 0.0, 1.0)
-	var swing := sin(character_animation_clock * 9.0) * 0.48 * walk_amount
+	var gait_phase := character_animation_clock * 9.0
+	var swing := sin(gait_phase) * 0.48 * walk_amount
 	if animated_limbs.size() == 4:
 		animated_limbs[0].rotation.x = -swing
 		animated_limbs[1].rotation.x = swing
 		animated_limbs[2].rotation.x = swing
 		animated_limbs[3].rotation.x = -swing
+		# A small counter-swing keeps the upper body from looking completely rigid.
+		animated_limbs[0].rotation.z = -0.035 * walk_amount
+		animated_limbs[1].rotation.z = 0.035 * walk_amount
 	if character_visual != null:
 		character_visual.position.y = absf(sin(character_animation_clock * 18.0)) * 0.035 * walk_amount
+		character_visual.rotation.z = sin(gait_phase * 0.5) * 0.018 * walk_amount
+	# Subtle idle breathing and movement bob are applied to the camera pivot,
+	# not the collider, so the player's collision remains stable.
+	if camera_pivot != null:
+		var breathing := sin(character_animation_clock * 1.7) * 0.012
+		var step_bob := absf(sin(gait_phase * 2.0)) * 0.025 * walk_amount
+		camera_pivot.position.y = 1.55 + breathing + step_bob
 
 func _create_camera() -> void:
 	camera_pivot = Node3D.new()
