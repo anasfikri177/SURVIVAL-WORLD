@@ -11,6 +11,8 @@ var first_person := false
 var inventory := {"حجر": 0, "خشب": 0, "خام": 0, "توت": 0, "لحم نيء": 0}
 var has_pickaxe := false
 var has_spear := false
+var selected_slot := 0
+var quickbar_items := ["خشب", "حجر", "خام", "توت", "لحم نيء"]
 var health := 100.0
 var hunger := 100.0
 var thirst := 100.0
@@ -78,7 +80,7 @@ func _create_hud() -> void:
 	hint_label.offset_bottom = -20
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.add_theme_font_size_override("font_size", 17)
-	hint_label.text = "WASD حركة | Space قفز | V كاميرا | E جمع | C صناعة فأس | X صناعة رمح | M تعدين | F هجوم | Q أكل | B مأوى"
+	hint_label.text = "WASD حركة | Space قفز | V كاميرا | E جمع | C صناعة فأس | X صناعة رمح | M تعدين | F هجوم | 1-5 اختيار خانة | R استعمال | Q أكل سريع | B مأوى"
 	layer.add_child(hint_label)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -107,6 +109,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_try_mine()
 		elif event.keycode == KEY_X:
 			_try_craft_spear()
+		elif event.keycode >= KEY_1 and event.keycode <= KEY_5:
+			_select_inventory_slot(event.keycode - KEY_1)
+		elif event.keycode == KEY_R:
+			_use_selected_item()
 
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
@@ -248,6 +254,32 @@ func _try_attack_wildlife() -> void:
 	else:
 		hint_label.text = "ما كاين حتى هدف صالح للضرب."
 
+
+func _select_inventory_slot(slot_index: int) -> void:
+	selected_slot = clampi(slot_index, 0, quickbar_items.size() - 1)
+	var item_name: String = quickbar_items[selected_slot]
+	var amount := int(inventory.get(item_name, 0))
+	hint_label.text = "الخانة %d: %s × %d" % [selected_slot + 1, item_name, amount]
+
+func _use_selected_item() -> void:
+	var item_name: String = quickbar_items[selected_slot]
+	if int(inventory.get(item_name, 0)) <= 0:
+		hint_label.text = "الخانة فارغة: %s." % item_name
+		return
+	if item_name == "توت":
+		inventory[item_name] = int(inventory[item_name]) - 1
+		hunger = minf(100.0, hunger + 15.0)
+		thirst = minf(100.0, thirst + 10.0)
+		hint_label.text = "استعملت التوت من الخانة %d." % [selected_slot + 1]
+	elif item_name == "لحم نيء":
+		inventory[item_name] = int(inventory[item_name]) - 1
+		hunger = minf(100.0, hunger + 30.0)
+		health = maxf(0.0, health - 4.0)
+		hint_label.text = "أكلت لحماً نيئاً؛ استعدت الجوع لكن صحتك تضررت."
+	else:
+		hint_label.text = "%s مورد للتصنيع وليس للاستعمال المباشر." % item_name
+	_update_hud()
+
 func _eat_food() -> void:
 	if int(inventory.get("توت", 0)) > 0:
 		inventory["توت"] = int(inventory["توت"]) - 1
@@ -302,8 +334,9 @@ func _add_shelter_piece(parent: Node3D, piece_size: Vector3, piece_position: Vec
 	parent.add_child(piece)
 
 func _update_hud() -> void:
-	status_label.text = "SURVIVAL WORLD\nالصحة: %d%%   الجوع: %d%%   العطش: %d%%\nالخشب: %d   الحجارة: %d   الخام: %d\nالفأس: %s   الرمح: %s   التوت: %d   اللحم: %d" % [
+	status_label.text = "SURVIVAL WORLD\nالصحة: %d%%   الجوع: %d%%   العطش: %d%%\nالخانة %d: %s × %d\nالخشب: %d   الحجارة: %d   الخام: %d\nالفأس: %s   الرمح: %s   التوت: %d   اللحم: %d" % [
 		int(health), int(hunger), int(thirst),
+		selected_slot + 1, quickbar_items[selected_slot], int(inventory.get(quickbar_items[selected_slot], 0)),
 		int(inventory.get("خشب", 0)), int(inventory.get("حجر", 0)), int(inventory.get("خام", 0)),
 		"نعم" if has_pickaxe else "لا", "نعم" if has_spear else "لا", int(inventory.get("توت", 0)), int(inventory.get("لحم نيء", 0))
 	]
