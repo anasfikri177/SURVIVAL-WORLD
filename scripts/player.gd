@@ -25,6 +25,10 @@ var hint_label: Label
 var inventory_panel: PanelContainer
 var inventory_details: Label
 var outfit_index := 0
+var hair_style_index := 0
+var hair_style_names := ["قصير", "جانبي", "ذيل خلفي"]
+var hair_style_nodes: Array[Node3D] = []
+var headgear_node: Node3D
 var outfit_names := ["رحّالة", "تمويه الغابة", "ناجي صحراوي"]
 var body_material: StandardMaterial3D
 var vest_material: StandardMaterial3D
@@ -76,9 +80,36 @@ func _create_body() -> void:
 	_add_sphere_part(character_visual, Vector3(0.0, 1.78, 0.0), Vector3(0.235, 0.285, 0.22), skin_material)
 	_add_sphere_part(character_visual, Vector3(0.0, 1.96, -0.015), Vector3(0.24, 0.12, 0.225), dark_material)
 
-	# Field cap, reinforced brim, ear covers, and readable facial features.
-	_add_sphere_part(character_visual, Vector3(0.0, 2.015, 0.005), Vector3(0.245, 0.115, 0.235), gear_material)
-	_add_box_part(character_visual, Vector3(0.30, 0.035, 0.25), Vector3(0.0, 1.985, -0.16), accent_material)
+	# Three simple, independently selectable hair silhouettes.
+	var short_hair := Node3D.new()
+	short_hair.name = "HairShort"
+	character_visual.add_child(short_hair)
+	_add_sphere_part(short_hair, Vector3(0.0, 1.975, 0.025), Vector3(0.235, 0.095, 0.22), dark_material)
+	_add_box_part(short_hair, Vector3(0.42, 0.055, 0.12), Vector3(0.0, 1.90, 0.105), dark_material)
+	hair_style_nodes.append(short_hair)
+
+	var side_hair := Node3D.new()
+	side_hair.name = "HairSide"
+	character_visual.add_child(side_hair)
+	_add_sphere_part(side_hair, Vector3(0.0, 1.98, 0.035), Vector3(0.235, 0.10, 0.22), dark_material)
+	_add_capsule_part(side_hair, 0.055, 0.25, Vector3(-0.205, 1.82, 0.005), dark_material)
+	_add_capsule_part(side_hair, 0.055, 0.25, Vector3(0.205, 1.82, 0.005), dark_material)
+	hair_style_nodes.append(side_hair)
+
+	var tied_hair := Node3D.new()
+	tied_hair.name = "HairTiedBack"
+	character_visual.add_child(tied_hair)
+	_add_sphere_part(tied_hair, Vector3(0.0, 1.98, 0.035), Vector3(0.23, 0.10, 0.22), dark_material)
+	_add_capsule_part(tied_hair, 0.065, 0.30, Vector3(0.0, 1.82, 0.22), dark_material)
+	hair_style_nodes.append(tied_hair)
+	_apply_hair_style()
+
+	# Field cap and brim are grouped so headgear can be equipped independently.
+	headgear_node = Node3D.new()
+	headgear_node.name = "FieldCap"
+	character_visual.add_child(headgear_node)
+	_add_sphere_part(headgear_node, Vector3(0.0, 2.015, 0.005), Vector3(0.245, 0.115, 0.235), gear_material)
+	_add_box_part(headgear_node, Vector3(0.30, 0.035, 0.25), Vector3(0.0, 1.985, -0.16), accent_material)
 	_add_sphere_part(character_visual, Vector3(-0.238, 1.79, 0.0), Vector3(0.055, 0.085, 0.065), skin_material)
 	_add_sphere_part(character_visual, Vector3(0.238, 1.79, 0.0), Vector3(0.055, 0.085, 0.065), skin_material)
 	_add_sphere_part(character_visual, Vector3(-0.085, 1.825, -0.194), Vector3(0.025, 0.018, 0.012), dark_material)
@@ -239,7 +270,7 @@ func _create_hud() -> void:
 	hint_label.offset_bottom = -20
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.add_theme_font_size_override("font_size", 17)
-	hint_label.text = "WASD حركة | Space قفز | V كاميرا | E جمع | C صناعة فأس | X صناعة رمح | M تعدين | F هجوم | 1-5 اختيار خانة | R استعمال | Q أكل سريع | I الحقيبة | G تغيير الملابس | B مأوى"
+	hint_label.text = "WASD حركة | Space قفز | V كاميرا | E جمع | C صناعة فأس | X صناعة رمح | M تعدين | F هجوم | 1-5 اختيار خانة | R استعمال | Q أكل سريع | I الحقيبة | G تغيير الملابس | H تسريحة الشعر | N القبعة | B مأوى"
 	layer.add_child(hint_label)
 
 	inventory_panel = PanelContainer.new()
@@ -363,6 +394,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toggle_inventory()
 		elif event.keycode == KEY_G:
 			_cycle_outfit()
+		elif event.keycode == KEY_H:
+			_cycle_hair_style()
+		elif event.keycode == KEY_N:
+			_toggle_headgear()
 
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
@@ -513,6 +548,21 @@ func _cycle_outfit() -> void:
 	_apply_outfit()
 	hint_label.text = "المظهر الجديد: %s" % outfit_names[outfit_index]
 	_update_hud()
+
+func _cycle_hair_style() -> void:
+	hair_style_index = (hair_style_index + 1) % hair_style_names.size()
+	_apply_hair_style()
+	hint_label.text = "تسريحة الشعر: %s" % hair_style_names[hair_style_index]
+
+func _apply_hair_style() -> void:
+	for index in range(hair_style_nodes.size()):
+		hair_style_nodes[index].visible = index == hair_style_index
+
+func _toggle_headgear() -> void:
+	if headgear_node == null:
+		return
+	headgear_node.visible = not headgear_node.visible
+	hint_label.text = "القبعة: %s" % ("مجهزة" if headgear_node.visible else "منزوعة")
 
 func _apply_outfit() -> void:
 	var body_colors := [Color(0.22, 0.34, 0.42), Color(0.16, 0.28, 0.17), Color(0.48, 0.34, 0.20)]
