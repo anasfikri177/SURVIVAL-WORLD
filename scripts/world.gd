@@ -201,7 +201,7 @@ func _make_wind_material(color: Color) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = WIND_SHADER
 	material.set_shader_parameter("foliage_color", color)
-\tmaterial.set_shader_parameter("wind_strength", 0.075)
+	material.set_shader_parameter("wind_strength", 0.075)
 	material.set_shader_parameter("wind_speed", 1.25)
 	return material
 
