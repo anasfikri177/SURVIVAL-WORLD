@@ -5,7 +5,7 @@ A 3D open-world survival game prototype built with **Godot 4**.
 ## Current prototype
 
 - Procedurally assembled starter forest with atmospheric fog and a filmic tone map.
-- Instanced forest-floor detail: 1,800 grass blades and 95 shrub instances.
+- Instanced forest-floor detail: 1,800 grass blades and 95 shrub instances.\n- Animated wind shader gently sways tree crowns, grass, and shrubs.\n- Dynamic weather prototype: clear skies, fog, rain, and storm flashes.
 - Procedural rolling terrain with generated triangle mesh and matching collision.
 - Distant low-poly mountain skyline and a visual river with rocky banks.
 - A continuous day/night lighting cycle.
