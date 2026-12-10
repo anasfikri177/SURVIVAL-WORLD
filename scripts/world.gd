@@ -331,34 +331,111 @@ func _build_forest() -> void:
 		_create_tree(Vector3(x, _terrain_height(x, z), z), rng.randf_range(0.8, 1.35))
 
 func _create_tree(pos: Vector3, scale_factor: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(absf(pos.x * 7919.0 + pos.z * 104729.0)) + 20261210
+
 	var tree := Node3D.new()
+	tree.name = "ForestTree"
 	tree.position = pos
 	tree.scale = Vector3.ONE * scale_factor
 
+	var bark := StandardMaterial3D.new()
+	bark.albedo_color = Color(0.22, 0.13, 0.075)
+	bark.roughness = 0.98
+	var bark_light := StandardMaterial3D.new()
+	bark_light.albedo_color = Color(0.31, 0.19, 0.11)
+	bark_light.roughness = 1.0
+	var leaf_palette := [
+		Color(0.055, 0.17, 0.065),
+		Color(0.075, 0.22, 0.075),
+		Color(0.11, 0.27, 0.085),
+		Color(0.16, 0.30, 0.10)
+	]
+
+	# Tapered trunk with exposed buttress roots.
+	var trunk_height := rng.randf_range(4.2, 5.4)
+	var trunk_radius := rng.randf_range(0.24, 0.34)
 	var trunk := MeshInstance3D.new()
 	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.28
-	trunk_mesh.bottom_radius = 0.42
-	trunk_mesh.height = 3.2
+	trunk_mesh.top_radius = trunk_radius * 0.58
+	trunk_mesh.bottom_radius = trunk_radius
+	trunk_mesh.height = trunk_height
+	trunk_mesh.radial_segments = 9
 	trunk.mesh = trunk_mesh
-	trunk.position.y = 1.6
-	var bark := StandardMaterial3D.new()
-	bark.albedo_color = Color(0.25, 0.15, 0.09)
+	trunk.position.y = trunk_height * 0.5
 	trunk.material_override = bark
 	tree.add_child(trunk)
 
-	var crown := MeshInstance3D.new()
-	var crown_mesh := SphereMesh.new()
-	crown_mesh.radius = 1.55
-	crown_mesh.height = 3.0
-	crown.mesh = crown_mesh
-	crown.position.y = 3.8
-	var leaves := StandardMaterial3D.new()
-	leaves.albedo_color = Color(0.10, 0.25, 0.10)
-	crown.material_override = _make_wind_material(Color(0.10, 0.25, 0.10))
-	tree.add_child(crown)
+	for root_index in range(5):
+		var angle := TAU * float(root_index) / 5.0 + rng.randf_range(-0.18, 0.18)
+		var root := MeshInstance3D.new()
+		var root_mesh := CylinderMesh.new()
+		root_mesh.top_radius = 0.055
+		root_mesh.bottom_radius = 0.16
+		root_mesh.height = 0.95
+		root_mesh.radial_segments = 6
+		root.mesh = root_mesh
+		root.position = Vector3(cos(angle) * 0.34, 0.22, sin(angle) * 0.34)
+		root.rotation.z = cos(angle) * 0.55
+		root.rotation.x = sin(angle) * 0.55
+		root.material_override = bark
+		tree.add_child(root)
+
+	# Subtle raised bark ridges break up the perfectly smooth trunk.
+	for ridge_index in range(7):
+		var ridge := MeshInstance3D.new()
+		var ridge_mesh := CylinderMesh.new()
+		ridge_mesh.top_radius = 0.012
+		ridge_mesh.bottom_radius = 0.025
+		ridge_mesh.height = rng.randf_range(0.7, 1.45)
+		ridge_mesh.radial_segments = 5
+		ridge.mesh = ridge_mesh
+		var ridge_angle := rng.randf_range(0.0, TAU)
+		ridge.position = Vector3(cos(ridge_angle) * trunk_radius * 0.78, rng.randf_range(0.65, trunk_height - 0.45), sin(ridge_angle) * trunk_radius * 0.78)
+		ridge.material_override = bark_light if ridge_index % 2 == 0 else bark
+		tree.add_child(ridge)
+
+	# Branches are real tapered meshes, not painted-on silhouettes.
+	for branch_index in range(6):
+		var branch_height := trunk_height * (0.48 + float(branch_index) * 0.065)
+		var angle := float(branch_index) * 2.399 + rng.randf_range(-0.25, 0.25)
+		var branch_length := rng.randf_range(1.05, 1.75)
+		var branch_direction := Vector3(cos(angle) * 0.78, rng.randf_range(0.28, 0.55), sin(angle) * 0.78).normalized()
+		_add_tree_branch(tree, Vector3(0.0, branch_height, 0.0), branch_direction * branch_length, trunk_radius * 0.34, bark_light)
+
+	# Layered foliage clusters create a fuller canopy and varied tree silhouettes.
+	var crown_center := trunk_height + 0.25
+	for cluster_index in range(7):
+		var angle := float(cluster_index) * TAU / 7.0 + rng.randf_range(-0.22, 0.22)
+		var ring_radius := rng.randf_range(0.35, 0.95)
+		var cluster := MeshInstance3D.new()
+		cluster.name = "LeafCluster_%02d" % cluster_index
+		var foliage_mesh := SphereMesh.new()
+		foliage_mesh.radial_segments = 12
+		foliage_mesh.rings = 7
+		foliage_mesh.radius = rng.randf_range(1.05, 1.48)
+		foliage_mesh.height = foliage_mesh.radius * rng.randf_range(1.45, 1.85)
+		cluster.mesh = foliage_mesh
+		cluster.position = Vector3(cos(angle) * ring_radius, crown_center + rng.randf_range(-0.45, 0.75), sin(angle) * ring_radius)
+		cluster.scale = Vector3(rng.randf_range(0.82, 1.18), 1.0, rng.randf_range(0.82, 1.18))
+		var leaf_color: Color = leaf_palette[rng.randi_range(0, leaf_palette.size() - 1)]
+		cluster.material_override = _make_wind_material(leaf_color)
+		tree.add_child(cluster)
+
 	add_child(tree)
 
+func _add_tree_branch(parent: Node3D, origin: Vector3, offset: Vector3, radius: float, material: Material) -> void:
+	var branch := MeshInstance3D.new()
+	var branch_mesh := CylinderMesh.new()
+	branch_mesh.top_radius = radius * 0.28
+	branch_mesh.bottom_radius = radius
+	branch_mesh.height = offset.length()
+	branch_mesh.radial_segments = 6
+	branch.mesh = branch_mesh
+	branch.position = origin + offset * 0.5
+	branch.basis = Basis(Vector3.UP, offset.normalized())
+	branch.material_override = material
+	parent.add_child(branch)
 
 func _build_ground_cover() -> void:
 	var rng := RandomNumberGenerator.new()
