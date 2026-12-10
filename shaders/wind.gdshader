@@ -14,6 +14,6 @@ void vertex() {
 }
 void fragment() {
 	ALBEDO = foliage_color.rgb;
-\tALPHA = foliage_color.a;
+	ALPHA = foliage_color.a;
 	ROUGHNESS = 1.0;
 }
