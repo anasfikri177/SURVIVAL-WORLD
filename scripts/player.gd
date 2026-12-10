@@ -28,6 +28,12 @@ var outfit_index := 0
 var outfit_names := ["رحّالة", "تمويه الغابة", "ناجي صحراوي"]
 var body_material: StandardMaterial3D
 var vest_material: StandardMaterial3D
+var trouser_material: StandardMaterial3D
+var boot_material: StandardMaterial3D
+var gear_material: StandardMaterial3D
+var character_visual: Node3D
+var animated_limbs: Array[Node3D] = []
+var character_animation_clock := 0.0
 
 func _ready() -> void:
 	add_to_group("player")
@@ -37,35 +43,122 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _create_body() -> void:
+	# The collider remains simple for stable movement; the visible survivor is a separate detailed model.
 	var collider := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.42
-	capsule.height = 1.8
+	capsule.radius = 0.34
+	capsule.height = 1.82
 	collider.shape = capsule
-	collider.position.y = 0.9
+	collider.position.y = 0.91
 	add_child(collider)
 
-	var body_mesh := MeshInstance3D.new()
-	var capsule_mesh := CapsuleMesh.new()
-	capsule_mesh.radius = 0.42
-	capsule_mesh.height = 1.8
-	body_mesh.mesh = capsule_mesh
-	body_mesh.position.y = 0.9
-	body_material = StandardMaterial3D.new()
-	body_material.albedo_color = Color(0.22, 0.34, 0.42)
-	body_mesh.material_override = body_material
-	add_child(body_mesh)
+	character_visual = Node3D.new()
+	character_visual.name = "SurvivorCharacterVisual"
+	add_child(character_visual)
 
-	var vest_mesh := MeshInstance3D.new()
-	var vest_shape := BoxMesh.new()
-	vest_shape.size = Vector3(0.72, 0.72, 0.48)
-	vest_mesh.mesh = vest_shape
-	vest_mesh.position = Vector3(0.0, 1.12, -0.015)
-	vest_material = StandardMaterial3D.new()
-	vest_material.roughness = 0.95
-	vest_mesh.material_override = vest_material
-	add_child(vest_mesh)
+	body_material = _make_character_material(Color(0.22, 0.34, 0.42), 0.92)
+	vest_material = _make_character_material(Color(0.12, 0.16, 0.20), 0.98)
+	trouser_material = _make_character_material(Color(0.13, 0.16, 0.17), 1.0)
+	boot_material = _make_character_material(Color(0.055, 0.045, 0.035), 0.95)
+	gear_material = _make_character_material(Color(0.20, 0.15, 0.09), 1.0)
+	var skin_material := _make_character_material(Color(0.56, 0.39, 0.27), 0.88)
+	var dark_material := _make_character_material(Color(0.045, 0.052, 0.05), 0.9)
+	var metal_material := _make_character_material(Color(0.22, 0.24, 0.23), 0.55)
+
+	_add_capsule_part(character_visual, 0.285, 0.82, Vector3(0.0, 1.16, 0.0), body_material)
+	_add_capsule_part(character_visual, 0.105, 0.20, Vector3(0.0, 1.68, 0.0), skin_material)
+	_add_sphere_part(character_visual, Vector3(0.0, 1.78, 0.0), Vector3(0.235, 0.285, 0.22), skin_material)
+	_add_sphere_part(character_visual, Vector3(0.0, 1.96, -0.015), Vector3(0.24, 0.12, 0.225), dark_material)
+
+	# Layered field vest, front panels, shoulder straps, belt and utility pouches.
+	_add_box_part(character_visual, Vector3(0.64, 0.57, 0.36), Vector3(0.0, 1.22, -0.015), vest_material)
+	_add_box_part(character_visual, Vector3(0.075, 0.66, 0.09), Vector3(-0.205, 1.27, -0.205), gear_material)
+	_add_box_part(character_visual, Vector3(0.075, 0.66, 0.09), Vector3(0.205, 1.27, -0.205), gear_material)
+	_add_box_part(character_visual, Vector3(0.62, 0.105, 0.39), Vector3(0.0, 0.91, 0.0), gear_material)
+	_add_box_part(character_visual, Vector3(0.12, 0.10, 0.035), Vector3(0.0, 0.91, -0.215), metal_material)
+	_add_box_part(character_visual, Vector3(0.17, 0.22, 0.13), Vector3(-0.22, 1.04, -0.23), gear_material)
+	_add_box_part(character_visual, Vector3(0.17, 0.22, 0.13), Vector3(0.22, 1.04, -0.23), gear_material)
+	_add_box_part(character_visual, Vector3(0.12, 0.18, 0.10), Vector3(0.0, 1.10, -0.235), metal_material)
+
+	# Compact expedition backpack with rolled bedroll and side pockets.
+	_add_box_part(character_visual, Vector3(0.48, 0.62, 0.24), Vector3(0.0, 1.28, 0.245), gear_material)
+	_add_capsule_part(character_visual, 0.075, 0.52, Vector3(0.0, 1.67, 0.28), dark_material)
+	_add_box_part(character_visual, Vector3(0.12, 0.28, 0.15), Vector3(-0.29, 1.20, 0.22), gear_material)
+	_add_box_part(character_visual, Vector3(0.12, 0.28, 0.15), Vector3(0.29, 1.20, 0.22), gear_material)
+
+	# Articulated limbs allow a lightweight procedural walk cycle.
+	var left_arm := _create_limb(Vector3(-0.37, 1.43, 0.0), 0.105, 0.62, body_material, character_visual)
+	var right_arm := _create_limb(Vector3(0.37, 1.43, 0.0), 0.105, 0.62, body_material, character_visual)
+	var left_leg := _create_limb(Vector3(-0.16, 0.78, 0.0), 0.135, 0.72, trouser_material, character_visual)
+	var right_leg := _create_limb(Vector3(0.16, 0.78, 0.0), 0.135, 0.72, trouser_material, character_visual)
+	animated_limbs = [left_arm, right_arm, left_leg, right_leg]
+	_add_box_part(left_arm, Vector3(0.22, 0.18, 0.23), Vector3(0.0, -0.53, -0.015), gear_material)
+	_add_box_part(right_arm, Vector3(0.22, 0.18, 0.23), Vector3(0.0, -0.53, -0.015), gear_material)
+	_add_box_part(left_leg, Vector3(0.29, 0.20, 0.43), Vector3(0.0, -0.39, -0.075), boot_material)
+	_add_box_part(right_leg, Vector3(0.29, 0.20, 0.43), Vector3(0.0, -0.39, -0.075), boot_material)
+
 	_apply_outfit()
+
+func _make_character_material(color: Color, roughness_value: float) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = roughness_value
+	return material
+
+func _add_box_part(parent: Node3D, part_size: Vector3, part_position: Vector3, material: Material) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = part_size
+	part.mesh = mesh
+	part.position = part_position
+	part.material_override = material
+	parent.add_child(part)
+	return part
+
+func _add_capsule_part(parent: Node3D, radius: float, height: float, part_position: Vector3, material: Material) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	var mesh := CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = height
+	mesh.radial_segments = 12
+	mesh.rings = 6
+	part.mesh = mesh
+	part.position = part_position
+	part.material_override = material
+	parent.add_child(part)
+	return part
+
+func _add_sphere_part(parent: Node3D, part_position: Vector3, part_scale: Vector3, material: Material) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radial_segments = 16
+	mesh.rings = 8
+	part.mesh = mesh
+	part.position = part_position
+	part.scale = part_scale
+	part.material_override = material
+	parent.add_child(part)
+	return part
+
+func _create_limb(pivot_position: Vector3, radius: float, length: float, material: Material, parent: Node3D) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.position = pivot_position
+	parent.add_child(pivot)
+	_add_capsule_part(pivot, radius, length, Vector3(0.0, -length * 0.5, 0.0), material)
+	return pivot
+
+func _animate_character(delta: float) -> void:
+	character_animation_clock += delta
+	var movement := Vector2(velocity.x, velocity.z).length()
+	var walk_amount := clampf(movement / WALK_SPEED, 0.0, 1.0)
+	var swing := sin(character_animation_clock * 9.0) * 0.48 * walk_amount
+	if animated_limbs.size() == 4:
+		animated_limbs[0].rotation.x = -swing
+		animated_limbs[1].rotation.x = swing
+		animated_limbs[2].rotation.x = swing
+		animated_limbs[3].rotation.x = -swing
+	if character_visual != null:
+		character_visual.position.y = absf(sin(character_animation_clock * 18.0)) * 0.035 * walk_amount
 
 func _create_camera() -> void:
 	camera_pivot = Node3D.new()
@@ -186,6 +279,7 @@ func _physics_process(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, 0.0, WALK_SPEED)
 
 	move_and_slide()
+	_animate_character(delta)
 
 	survival_clock += delta
 	if survival_clock >= 12.0:
@@ -311,8 +405,10 @@ func _cycle_outfit() -> void:
 func _apply_outfit() -> void:
 	var body_colors := [Color(0.22, 0.34, 0.42), Color(0.16, 0.28, 0.17), Color(0.48, 0.34, 0.20)]
 	var vest_colors := [Color(0.12, 0.16, 0.20), Color(0.10, 0.20, 0.11), Color(0.34, 0.25, 0.14)]
+	var trouser_colors := [Color(0.13, 0.16, 0.17), Color(0.12, 0.20, 0.12), Color(0.35, 0.27, 0.17)]
 	body_material.albedo_color = body_colors[outfit_index]
 	vest_material.albedo_color = vest_colors[outfit_index]
+	trouser_material.albedo_color = trouser_colors[outfit_index]
 
 func _toggle_inventory() -> void:
 	inventory_panel.visible = not inventory_panel.visible
