@@ -19,6 +19,7 @@ func _ready() -> void:
 	_build_river()
 	_build_forest()
 	_build_ground_cover()
+	_build_forest_floor_detail()
 	_build_rock_scatter()
 	_build_resources()
 	_spawn_player()
@@ -549,6 +550,109 @@ func _build_ground_cover() -> void:
 	shrub_material.roughness = 1.0
 	shrub_instance.material_override = _make_wind_material(Color(0.12, 0.28, 0.10))
 	add_child(shrub_instance)
+
+func _build_forest_floor_detail() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 440218
+
+	# Fallen leaves: three restrained color groups keep the forest floor varied.
+	var leaf_colors := [
+		Color(0.30, 0.20, 0.10),
+		Color(0.39, 0.29, 0.13),
+		Color(0.20, 0.25, 0.12)
+	]
+	for color_index in range(leaf_colors.size()):
+		var leaf_mesh := BoxMesh.new()
+		leaf_mesh.size = Vector3(0.24, 0.025, 0.11)
+		var leaves := MultiMesh.new()
+		leaves.transform_format = MultiMesh.TRANSFORM_3D
+		leaves.mesh = leaf_mesh
+		leaves.instance_count = 260
+		for leaf_index in range(leaves.instance_count):
+			var x := rng.randf_range(-86.0, 86.0)
+			var z := rng.randf_range(-86.0, 86.0)
+			var attempts := 0
+			while (Vector2(x, z).length() < 9.0 or absf(x - 24.0) < 7.0) and attempts < 8:
+				x = rng.randf_range(-86.0, 86.0)
+				z = rng.randf_range(-86.0, 86.0)
+				attempts += 1
+			var size := rng.randf_range(0.55, 1.45)
+			var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(size, 1.0, size))
+			var position := Vector3(x, _terrain_height(x, z) + 0.035, z)
+			leaves.set_instance_transform(leaf_index, Transform3D(basis, position))
+		var leaf_instance := MultiMeshInstance3D.new()
+		leaf_instance.name = "ForestLeafLitter_%02d" % color_index
+		leaf_instance.multimesh = leaves
+		var leaf_material := StandardMaterial3D.new()
+		leaf_material.albedo_color = leaf_colors[color_index]
+		leaf_material.roughness = 1.0
+		leaf_instance.material_override = leaf_material
+		add_child(leaf_instance)
+
+	# Low fern-like plants use crossed tapered blades and remain inexpensive to draw.
+	var fern_mesh := PrismMesh.new()
+	fern_mesh.size = Vector3(0.12, 0.72, 0.22)
+	var fern_instances := MultiMesh.new()
+	fern_instances.transform_format = MultiMesh.TRANSFORM_3D
+	fern_instances.mesh = fern_mesh
+	fern_instances.instance_count = 240
+	for fern_index in range(fern_instances.instance_count):
+		var x := rng.randf_range(-84.0, 84.0)
+		var z := rng.randf_range(-84.0, 84.0)
+		var fern_size := rng.randf_range(0.55, 1.25)
+		var fern_angle := rng.randf_range(0.0, TAU)
+		var fern_basis := Basis(Vector3.UP, fern_angle).scaled(Vector3(fern_size, fern_size, fern_size))
+		var fern_position := Vector3(x, _terrain_height(x, z) + 0.28 * fern_size, z)
+		fern_instances.set_instance_transform(fern_index, Transform3D(fern_basis, fern_position))
+	var fern_node := MultiMeshInstance3D.new()
+	fern_node.name = "ForestFernClusters"
+	fern_node.multimesh = fern_instances
+	var fern_material := _make_wind_material(Color(0.12, 0.25, 0.09))
+	fern_node.material_override = fern_material
+	add_child(fern_node)
+
+	# Fallen trunks are placed as separate low-poly meshes with dark cut ends.
+	var log_material := StandardMaterial3D.new()
+	log_material.albedo_color = Color(0.20, 0.13, 0.075)
+	log_material.roughness = 1.0
+	var cut_material := StandardMaterial3D.new()
+	cut_material.albedo_color = Color(0.43, 0.31, 0.18)
+	cut_material.roughness = 1.0
+	for log_index in range(16):
+		var x := rng.randf_range(-78.0, 78.0)
+		var z := rng.randf_range(-78.0, 78.0)
+		if Vector2(x, z).length() < 12.0 or absf(x - 24.0) < 9.0:
+			continue
+		var length := rng.randf_range(2.2, 5.2)
+		var radius := rng.randf_range(0.16, 0.31)
+		var direction := Vector3(cos(rng.randf_range(0.0, TAU)), 0.0, sin(rng.randf_range(0.0, TAU))).normalized()
+		var log_root := Node3D.new()
+		log_root.name = "FallenLog_%02d" % log_index
+		log_root.position = Vector3(x, _terrain_height(x, z) + radius * 0.65, z)
+		var log_body := MeshInstance3D.new()
+		var log_mesh := CylinderMesh.new()
+		log_mesh.top_radius = radius * 0.88
+		log_mesh.bottom_radius = radius
+		log_mesh.height = length
+		log_mesh.radial_segments = 7
+		log_body.mesh = log_mesh
+		log_body.position = direction * (length * 0.5)
+		log_body.basis = Basis(Vector3.UP, direction)
+		log_body.material_override = log_material
+		log_root.add_child(log_body)
+		for end_sign in [-1.0, 1.0]:
+			var cut_end := MeshInstance3D.new()
+			var cut_mesh := CylinderMesh.new()
+			cut_mesh.top_radius = radius * 0.86
+			cut_mesh.bottom_radius = radius * 0.86
+			cut_mesh.height = 0.035
+			cut_mesh.radial_segments = 7
+			cut_end.mesh = cut_mesh
+			cut_end.position = direction * (length * (0.5 + end_sign * 0.004))
+			cut_end.basis = Basis(Vector3.UP, direction)
+			cut_end.material_override = cut_material
+			log_root.add_child(cut_end)
+		add_child(log_root)
 
 func _build_rock_scatter() -> void:
 	var rng := RandomNumberGenerator.new()
