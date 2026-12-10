@@ -22,6 +22,8 @@ var camera_pivot: Node3D
 var camera: Camera3D
 var status_label: Label
 var hint_label: Label
+var inventory_panel: PanelContainer
+var inventory_details: Label
 
 func _ready() -> void:
 	add_to_group("player")
@@ -80,8 +82,34 @@ func _create_hud() -> void:
 	hint_label.offset_bottom = -20
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.add_theme_font_size_override("font_size", 17)
-	hint_label.text = "WASD حركة | Space قفز | V كاميرا | E جمع | C صناعة فأس | X صناعة رمح | M تعدين | F هجوم | 1-5 اختيار خانة | R استعمال | Q أكل سريع | B مأوى"
+	hint_label.text = "WASD حركة | Space قفز | V كاميرا | E جمع | C صناعة فأس | X صناعة رمح | M تعدين | F هجوم | 1-5 اختيار خانة | R استعمال | Q أكل سريع | I الحقيبة | B مأوى"
 	layer.add_child(hint_label)
+
+	inventory_panel = PanelContainer.new()
+	inventory_panel.anchor_left = 0.5
+	inventory_panel.anchor_top = 0.5
+	inventory_panel.anchor_right = 0.5
+	inventory_panel.anchor_bottom = 0.5
+	inventory_panel.offset_left = -190
+	inventory_panel.offset_top = -155
+	inventory_panel.offset_right = 190
+	inventory_panel.offset_bottom = 155
+	inventory_panel.visible = false
+	layer.add_child(inventory_panel)
+
+	var inventory_box := VBoxContainer.new()
+	inventory_box.add_theme_constant_override("separation", 10)
+	inventory_panel.add_child(inventory_box)
+
+	var inventory_title := Label.new()
+	inventory_title.text = "حقيبة الناجي"
+	inventory_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	inventory_title.add_theme_font_size_override("font_size", 23)
+	inventory_box.add_child(inventory_title)
+
+	inventory_details = Label.new()
+	inventory_details.add_theme_font_size_override("font_size", 17)
+	inventory_box.add_child(inventory_details)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -113,6 +141,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_select_inventory_slot(event.keycode - KEY_1)
 		elif event.keycode == KEY_R:
 			_use_selected_item()
+		elif event.keycode == KEY_I:
+			_toggle_inventory()
 
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
@@ -255,6 +285,15 @@ func _try_attack_wildlife() -> void:
 		hint_label.text = "ما كاين حتى هدف صالح للضرب."
 
 
+func _toggle_inventory() -> void:
+	inventory_panel.visible = not inventory_panel.visible
+	if inventory_panel.visible:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		hint_label.text = "الحقيبة مفتوحة. اضغط I لإغلاقها."
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		hint_label.text = "عدت إلى الاستكشاف."
+
 func _select_inventory_slot(slot_index: int) -> void:
 	selected_slot = clampi(slot_index, 0, quickbar_items.size() - 1)
 	var item_name: String = quickbar_items[selected_slot]
@@ -334,6 +373,13 @@ func _add_shelter_piece(parent: Node3D, piece_size: Vector3, piece_position: Vec
 	parent.add_child(piece)
 
 func _update_hud() -> void:
+	if inventory_details != null:
+		inventory_details.text = "الموارد\nخشب: %d    حجر: %d    خام: %d\n\nالطعام\nتوت: %d    لحم نيء: %d\n\nالمعدات\nفأس التعدين: %s\nالرمح الحجري: %s\n\nالخانة النشطة: %d - %s" % [
+			int(inventory.get("خشب", 0)), int(inventory.get("حجر", 0)), int(inventory.get("خام", 0)),
+			int(inventory.get("توت", 0)), int(inventory.get("لحم نيء", 0)),
+			"مملوك" if has_pickaxe else "غير متوفر", "مملوك" if has_spear else "غير متوفر",
+			selected_slot + 1, quickbar_items[selected_slot]
+		]
 	status_label.text = "SURVIVAL WORLD\nالصحة: %d%%   الجوع: %d%%   العطش: %d%%\nالخانة %d: %s × %d\nالخشب: %d   الحجارة: %d   الخام: %d\nالفأس: %s   الرمح: %s   التوت: %d   اللحم: %d" % [
 		int(health), int(hunger), int(thirst),
 		selected_slot + 1, quickbar_items[selected_slot], int(inventory.get(quickbar_items[selected_slot], 0)),
