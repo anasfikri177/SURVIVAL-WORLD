@@ -60,26 +60,53 @@ func _process(delta: float) -> void:
 	world_environment.ambient_light_energy = 0.18 + daylight * 0.52
 	world_environment.fog_light_color = Color(0.20, 0.27, 0.34).lerp(Color(0.62, 0.72, 0.74), daylight)
 
-func _build_ground() -> void:
-	var ground := StaticBody3D.new()
-	ground.name = "ForestGround"
-	var mesh := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(180.0, 180.0)
-	mesh.mesh = plane
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.19, 0.31, 0.16)
-	material.roughness = 1.0
-	mesh.material_override = material
-	ground.add_child(mesh)
+func _terrain_height(x: float, z: float) -> float:
+	var broad_hills := sin(x * 0.045) * 1.35 + cos(z * 0.052) * 1.1
+	var rolling_ground := sin((x + z) * 0.085) * 0.42 + cos((x - z) * 0.07) * 0.32
+	var river_cut := exp(-pow((x - 24.0) / 6.0, 2.0)) * 1.45
+	return broad_hills + rolling_ground - river_cut
 
+func _build_ground() -> void:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var divisions := 90
+	var step := 2.0
+	for z_index in range(divisions):
+		for x_index in range(divisions):
+			var x0 := -90.0 + float(x_index) * step
+			var x1 := x0 + step
+			var z0 := -90.0 + float(z_index) * step
+			var z1 := z0 + step
+			var p00 := Vector3(x0, _terrain_height(x0, z0), z0)
+			var p10 := Vector3(x1, _terrain_height(x1, z0), z0)
+			var p01 := Vector3(x0, _terrain_height(x0, z1), z1)
+			var p11 := Vector3(x1, _terrain_height(x1, z1), z1)
+			surface.add_vertex(p00)
+			surface.add_vertex(p01)
+			surface.add_vertex(p10)
+			surface.add_vertex(p10)
+			surface.add_vertex(p01)
+			surface.add_vertex(p11)
+	surface.generate_normals()
+	var terrain_mesh := surface.commit()
+	var terrain := MeshInstance3D.new()
+	terrain.name = "UnevenForestTerrain"
+	terrain.mesh = terrain_mesh
+	var ground_material := StandardMaterial3D.new()
+	ground_material.albedo_color = Color(0.23, 0.34, 0.18)
+	ground_material.roughness = 1.0
+	ground_material.vertex_color_use_as_albedo = false
+	terrain.material_override = ground_material
+	add_child(terrain)
+
+	var ground_body := StaticBody3D.new()
+	ground_body.name = "TerrainCollision"
 	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(180.0, 0.5, 180.0)
-	collision.shape = shape
-	collision.position.y = -0.25
-	ground.add_child(collision)
-	add_child(ground)
+	var collision_mesh := ConcavePolygonShape3D.new()
+	collision_mesh.set_faces(terrain_mesh.get_faces())
+	collision.shape = collision_mesh
+	ground_body.add_child(collision)
+	add_child(ground_body)
 
 
 func _build_mountains() -> void:
@@ -106,7 +133,7 @@ func _build_river() -> void:
 	var surface := PlaneMesh.new()
 	surface.size = Vector2(9.0, 150.0)
 	river.mesh = surface
-	river.position = Vector3(24.0, 0.035, 0.0)
+	river.position = Vector3(24.0, _terrain_height(24.0, 0.0) + 0.08, 0.0)
 	var water := StandardMaterial3D.new()
 	water.albedo_color = Color(0.10, 0.34, 0.43, 0.78)
 	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -128,7 +155,9 @@ func _build_river() -> void:
 			rock_mesh.radius = rng.randf_range(0.35, 0.85)
 			rock_mesh.height = rock_mesh.radius * 1.3
 			bank_rock.mesh = rock_mesh
-			bank_rock.position = Vector3(24.0 + side * rng.randf_range(5.0, 7.0), 0.25, rng.randf_range(-72.0, 72.0))
+			var rock_x := 24.0 + side * rng.randf_range(5.0, 7.0)
+			var rock_z := rng.randf_range(-72.0, 72.0)
+			bank_rock.position = Vector3(rock_x, _terrain_height(rock_x, rock_z) + 0.25, rock_z)
 			bank_rock.scale = Vector3(1.4, 0.7, 1.0)
 			bank_rock.material_override = bank_material
 			add_child(bank_rock)
@@ -141,7 +170,7 @@ func _build_forest() -> void:
 		var z := rng.randf_range(-78.0, 78.0)
 		if Vector2(x, z).length() < 9.0:
 			continue
-		_create_tree(Vector3(x, 0.0, z), rng.randf_range(0.8, 1.35))
+		_create_tree(Vector3(x, _terrain_height(x, z), z), rng.randf_range(0.8, 1.35))
 
 func _create_tree(pos: Vector3, scale_factor: float) -> void:
 	var tree := Node3D.new()
@@ -198,7 +227,9 @@ func _build_resources() -> void:
 		collision.shape = shape
 		node.add_child(collision)
 
-		node.position = Vector3(rng.randf_range(-35.0, 35.0), 0.4, rng.randf_range(-35.0, 35.0))
+		var stone_x := rng.randf_range(-35.0, 35.0)
+		var stone_z := rng.randf_range(-35.0, 35.0)
+		node.position = Vector3(stone_x, _terrain_height(stone_x, stone_z) + 0.4, stone_z)
 		add_child(node)
 
 	for i in range(22):
@@ -226,14 +257,16 @@ func _build_resources() -> void:
 		wood_collision.shape = wood_shape
 		wood_node.add_child(wood_collision)
 
-		wood_node.position = Vector3(rng.randf_range(-42.0, 42.0), 0.45, rng.randf_range(-42.0, 42.0))
+		var wood_x := rng.randf_range(-42.0, 42.0)
+		var wood_z := rng.randf_range(-42.0, 42.0)
+		wood_node.position = Vector3(wood_x, _terrain_height(wood_x, wood_z) + 0.45, wood_z)
 		add_child(wood_node)
 
 func _spawn_player() -> void:
 	var player := CharacterBody3D.new()
 	player.name = "Player"
 	player.set_script(PLAYER_SCRIPT)
-	player.position = Vector3(0.0, 1.2, 0.0)
+	player.position = Vector3(0.0, _terrain_height(0.0, 0.0) + 1.2, 0.0)
 	add_child(player)
 
 func _spawn_wildlife() -> void:
@@ -243,7 +276,9 @@ func _spawn_wildlife() -> void:
 		var deer := CharacterBody3D.new()
 		deer.name = "WildDeer_%d" % i
 		deer.set_script(WILDLIFE_SCRIPT)
-		deer.position = Vector3(rng.randf_range(-38.0, 38.0), 0.1, rng.randf_range(-38.0, 38.0))
+		var deer_x := rng.randf_range(-38.0, 38.0)
+		var deer_z := rng.randf_range(-38.0, 38.0)
+		deer.position = Vector3(deer_x, _terrain_height(deer_x, deer_z) + 0.1, deer_z)
 		add_child(deer)
 
 func _spawn_berries() -> void:
@@ -272,5 +307,7 @@ func _spawn_berries() -> void:
 		collision.shape = shape
 		berry.add_child(collision)
 
-		berry.position = Vector3(rng.randf_range(-48.0, 48.0), 0.3, rng.randf_range(-48.0, 48.0))
+		var berry_x := rng.randf_range(-48.0, 48.0)
+		var berry_z := rng.randf_range(-48.0, 48.0)
+		berry.position = Vector3(berry_x, _terrain_height(berry_x, berry_z) + 0.3, berry_z)
 		add_child(berry)
