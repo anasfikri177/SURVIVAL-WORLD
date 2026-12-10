@@ -15,6 +15,7 @@ func _ready() -> void:
 	_build_ground()
 	_build_puddles()
 	_build_mountains()
+	_build_cave()
 	_build_river()
 	_build_forest()
 	_build_ground_cover()
@@ -161,6 +162,97 @@ func _build_mountains() -> void:
 		material.roughness = 1.0
 		mountain.material_override = material
 		add_child(mountain)
+
+
+func _build_cave() -> void:
+	var cave_x := -52.0
+	var cave_z := 34.0
+	var floor_y := _terrain_height(cave_x, cave_z)
+	var cave_root := Node3D.new()
+	cave_root.name = "RockyCave"
+	cave_root.position = Vector3(cave_x, floor_y, cave_z)
+	add_child(cave_root)
+
+	var dark_material := StandardMaterial3D.new()
+	dark_material.albedo_color = Color(0.012, 0.018, 0.016)
+	dark_material.roughness = 1.0
+	var interior := MeshInstance3D.new()
+	interior.name = "CaveDarkness"
+	var interior_mesh := SphereMesh.new()
+	interior_mesh.radius = 1.0
+	interior_mesh.height = 2.0
+	interior.mesh = interior_mesh
+	interior.scale = Vector3(4.0, 2.8, 8.0)
+	interior.position = Vector3(0.0, 1.7, 5.5)
+	interior.material_override = dark_material
+	cave_root.add_child(interior)
+
+	var rock_material := StandardMaterial3D.new()
+	rock_material.albedo_color = Color(0.22, 0.24, 0.22)
+	rock_material.roughness = 1.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 51234
+	var rock_positions := [
+		Vector3(-3.2, 1.0, 0.0), Vector3(3.2, 1.0, 0.0),
+		Vector3(-2.4, 2.5, 0.0), Vector3(0.0, 3.2, 0.0),
+		Vector3(2.4, 2.5, 0.0), Vector3(-4.2, 0.4, 2.0),
+		Vector3(4.2, 0.4, 2.0)
+	]
+	for rock_position in rock_positions:
+		var rock := MeshInstance3D.new()
+		var rock_mesh := SphereMesh.new()
+		rock_mesh.radius = rng.randf_range(1.0, 1.7)
+		rock_mesh.height = rock_mesh.radius * 1.7
+		rock.mesh = rock_mesh
+		rock.position = rock_position
+		rock.scale = Vector3(rng.randf_range(0.85, 1.25), 1.0, 1.0)
+		rock.material_override = rock_material
+		cave_root.add_child(rock)
+
+	var floor := MeshInstance3D.new()
+	floor.name = "CaveFloor"
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = Vector2(7.0, 18.0)
+	floor.mesh = floor_mesh
+	floor.position = Vector3(0.0, 0.04, 7.0)
+	var floor_material := StandardMaterial3D.new()
+	floor_material.albedo_color = Color(0.16, 0.17, 0.15)
+	floor_material.roughness = 1.0
+	floor.material_override = floor_material
+	cave_root.add_child(floor)
+
+	var cave_light := OmniLight3D.new()
+	cave_light.name = "CaveAmbientGlow"
+	cave_light.position = Vector3(0.0, 2.0, 7.0)
+	cave_light.light_color = Color(0.28, 0.52, 0.62)
+	cave_light.light_energy = 0.65
+	cave_light.omni_range = 11.0
+	cave_root.add_child(cave_light)
+
+	for i in range(5):
+		var ore := StaticBody3D.new()
+		ore.name = "CaveOre_%02d" % i
+		ore.add_to_group("collectible")
+		ore.set_meta("resource_name", "خام")
+		ore.set_meta("amount", 1)
+		var ore_mesh := MeshInstance3D.new()
+		var crystal := PrismMesh.new()
+		crystal.size = Vector3(0.35, 0.8, 0.35)
+		ore_mesh.mesh = crystal
+		var ore_material := StandardMaterial3D.new()
+		ore_material.albedo_color = Color(0.12, 0.55, 0.68)
+		ore_material.emission_enabled = true
+		ore_material.emission = Color(0.04, 0.22, 0.3)
+		ore_material.roughness = 0.3
+		ore_mesh.material_override = ore_material
+		ore.add_child(ore_mesh)
+		var ore_collision := CollisionShape3D.new()
+		var ore_shape := BoxShape3D.new()
+		ore_shape.size = Vector3(0.45, 0.9, 0.45)
+		ore_collision.shape = ore_shape
+		ore.add_child(ore_collision)
+		ore.position = Vector3(cave_x + rng.randf_range(-2.2, 2.2), floor_y + 0.48, cave_z + rng.randf_range(4.0, 11.0))
+		add_child(ore)
 
 func _build_river() -> void:
 	var river := MeshInstance3D.new()
