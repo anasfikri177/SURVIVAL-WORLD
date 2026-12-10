@@ -31,6 +31,8 @@ var vest_material: StandardMaterial3D
 var trouser_material: StandardMaterial3D
 var boot_material: StandardMaterial3D
 var gear_material: StandardMaterial3D
+var accent_material: StandardMaterial3D
+var cloth_detail_material: StandardMaterial3D
 var character_visual: Node3D
 var animated_limbs: Array[Node3D] = []
 var character_animation_clock := 0.0
@@ -63,6 +65,8 @@ func _create_body() -> void:
 	trouser_material = _make_character_material(Color(0.13, 0.16, 0.17), 1.0)
 	boot_material = _make_character_material(Color(0.055, 0.045, 0.035), 0.95)
 	gear_material = _make_character_material(Color(0.20, 0.15, 0.09), 1.0)
+	accent_material = _make_character_material(Color(0.48, 0.34, 0.16), 0.82)
+	cloth_detail_material = _make_character_material(Color(0.075, 0.085, 0.078), 0.98)
 	var skin_material := _make_character_material(Color(0.56, 0.39, 0.27), 0.88)
 	var dark_material := _make_character_material(Color(0.045, 0.052, 0.05), 0.9)
 	var metal_material := _make_character_material(Color(0.22, 0.24, 0.23), 0.55)
@@ -71,6 +75,30 @@ func _create_body() -> void:
 	_add_capsule_part(character_visual, 0.105, 0.20, Vector3(0.0, 1.68, 0.0), skin_material)
 	_add_sphere_part(character_visual, Vector3(0.0, 1.78, 0.0), Vector3(0.235, 0.285, 0.22), skin_material)
 	_add_sphere_part(character_visual, Vector3(0.0, 1.96, -0.015), Vector3(0.24, 0.12, 0.225), dark_material)
+
+	# Field cap, reinforced brim, ear covers, and readable facial features.
+	_add_sphere_part(character_visual, Vector3(0.0, 2.015, 0.005), Vector3(0.245, 0.115, 0.235), gear_material)
+	_add_box_part(character_visual, Vector3(0.30, 0.035, 0.25), Vector3(0.0, 1.985, -0.16), accent_material)
+	_add_sphere_part(character_visual, Vector3(-0.238, 1.79, 0.0), Vector3(0.055, 0.085, 0.065), skin_material)
+	_add_sphere_part(character_visual, Vector3(0.238, 1.79, 0.0), Vector3(0.055, 0.085, 0.065), skin_material)
+	_add_sphere_part(character_visual, Vector3(-0.085, 1.825, -0.194), Vector3(0.025, 0.018, 0.012), dark_material)
+	_add_sphere_part(character_visual, Vector3(0.085, 1.825, -0.194), Vector3(0.025, 0.018, 0.012), dark_material)
+	_add_sphere_part(character_visual, Vector3(0.0, 1.765, -0.222), Vector3(0.035, 0.045, 0.035), skin_material)
+
+	# Neck gaiter, chest webbing, reinforced seams, and compact survival equipment.
+	_add_capsule_part(character_visual, 0.125, 0.16, Vector3(0.0, 1.625, -0.005), cloth_detail_material)
+	_add_box_part(character_visual, Vector3(0.045, 0.48, 0.035), Vector3(-0.105, 1.27, -0.207), accent_material)
+	_add_box_part(character_visual, Vector3(0.045, 0.48, 0.035), Vector3(0.105, 1.27, -0.207), accent_material)
+	_add_box_part(character_visual, Vector3(0.22, 0.035, 0.035), Vector3(0.0, 1.42, -0.218), cloth_detail_material)
+	_add_box_part(character_visual, Vector3(0.22, 0.035, 0.035), Vector3(0.0, 1.12, -0.218), cloth_detail_material)
+	_add_box_part(character_visual, Vector3(0.12, 0.16, 0.06), Vector3(-0.34, 1.48, 0.0), gear_material)
+	_add_box_part(character_visual, Vector3(0.12, 0.18, 0.08), Vector3(0.34, 1.40, 0.02), accent_material)
+	_add_box_part(character_visual, Vector3(0.14, 0.22, 0.12), Vector3(-0.34, 1.10, 0.01), gear_material)
+	_add_box_part(character_visual, Vector3(0.14, 0.22, 0.12), Vector3(0.34, 1.10, 0.01), gear_material)
+	_add_box_part(character_visual, Vector3(0.18, 0.25, 0.16), Vector3(0.0, 1.30, 0.385), accent_material)
+	_add_box_part(character_visual, Vector3(0.09, 0.18, 0.10), Vector3(0.0, 1.30, 0.48), cloth_detail_material)
+	_add_capsule_part(character_visual, 0.065, 0.22, Vector3(-0.34, 0.98, 0.02), metal_material)
+	_add_box_part(character_visual, Vector3(0.16, 0.12, 0.12), Vector3(0.34, 0.96, 0.02), gear_material)
 
 	# Layered field vest, front panels, shoulder straps, belt and utility pouches.
 	_add_box_part(character_visual, Vector3(0.64, 0.57, 0.36), Vector3(0.0, 1.22, -0.015), vest_material)
@@ -98,6 +126,14 @@ func _create_body() -> void:
 	_add_box_part(right_arm, Vector3(0.22, 0.18, 0.23), Vector3(0.0, -0.53, -0.015), gear_material)
 	_add_box_part(left_leg, Vector3(0.29, 0.20, 0.43), Vector3(0.0, -0.39, -0.075), boot_material)
 	_add_box_part(right_leg, Vector3(0.29, 0.20, 0.43), Vector3(0.0, -0.39, -0.075), boot_material)
+
+	# Knee guards, boot soles, toe caps, and glove cuffs.
+	_add_box_part(left_leg, Vector3(0.28, 0.19, 0.10), Vector3(0.0, -0.13, -0.145), accent_material)
+	_add_box_part(right_leg, Vector3(0.28, 0.19, 0.10), Vector3(0.0, -0.13, -0.145), accent_material)
+	_add_box_part(left_leg, Vector3(0.30, 0.055, 0.44), Vector3(0.0, -0.50, -0.07), cloth_detail_material)
+	_add_box_part(right_leg, Vector3(0.30, 0.055, 0.44), Vector3(0.0, -0.50, -0.07), cloth_detail_material)
+	_add_box_part(left_arm, Vector3(0.22, 0.09, 0.24), Vector3(0.0, -0.43, -0.01), accent_material)
+	_add_box_part(right_arm, Vector3(0.22, 0.09, 0.24), Vector3(0.0, -0.43, -0.01), accent_material)
 
 	_apply_outfit()
 
