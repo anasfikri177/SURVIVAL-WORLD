@@ -3,9 +3,16 @@ extends Node3D
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 const WILDLIFE_SCRIPT = preload("res://scripts/wildlife.gd")
 
+var world_environment: Environment
+var sun_light: DirectionalLight3D
+var day_clock := 0.0
+const DAY_LENGTH := 300.0
+
 func _ready() -> void:
 	_build_environment()
 	_build_ground()
+	_build_mountains()
+	_build_river()
 	_build_forest()
 	_build_resources()
 	_spawn_player()
@@ -16,19 +23,42 @@ func _build_environment() -> void:
 	var world_env := WorldEnvironment.new()
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
-	environment.sky = Sky.new()
-	environment.sky.sky_material = ProceduralSkyMaterial.new()
+	var sky := Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.12, 0.27, 0.48)
+	sky_material.sky_horizon_color = Color(0.66, 0.76, 0.82)
+	sky_material.ground_bottom_color = Color(0.08, 0.11, 0.08)
+	sky_material.ground_horizon_color = Color(0.30, 0.38, 0.29)
+	sky.sky_material = sky_material
+	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.62, 0.70, 0.76)
 	environment.ambient_light_energy = 0.7
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.fog_enabled = true
+	environment.fog_light_color = Color(0.56, 0.66, 0.69)
+	environment.fog_density = 0.006
+	environment.fog_sky_affect = 0.35
+	world_environment = environment
 	world_env.environment = environment
 	add_child(world_env)
 
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
-	sun.light_energy = 1.15
-	sun.shadow_enabled = true
-	add_child(sun)
+	sun_light = DirectionalLight3D.new()
+	sun_light.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
+	sun_light.light_energy = 1.15
+	sun_light.shadow_enabled = true
+	sun_light.directional_shadow_max_distance = 90.0
+	add_child(sun_light)
+
+func _process(delta: float) -> void:
+	day_clock = fmod(day_clock + delta, DAY_LENGTH)
+	var phase := day_clock / DAY_LENGTH * TAU
+	var daylight := maxf(0.0, sin(phase - PI * 0.25))
+	sun_light.rotation_degrees.x = -20.0 - sin(phase) * 65.0
+	sun_light.rotation_degrees.y = -32.0 + cos(phase) * 18.0
+	sun_light.light_energy = 0.08 + daylight * 1.15
+	world_environment.ambient_light_energy = 0.18 + daylight * 0.52
+	world_environment.fog_light_color = Color(0.20, 0.27, 0.34).lerp(Color(0.62, 0.72, 0.74), daylight)
 
 func _build_ground() -> void:
 	var ground := StaticBody3D.new()
@@ -50,6 +80,58 @@ func _build_ground() -> void:
 	collision.position.y = -0.25
 	ground.add_child(collision)
 	add_child(ground)
+
+
+func _build_mountains() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4182
+	for i in range(12):
+		var mountain := MeshInstance3D.new()
+		var shape := ConeMesh.new()
+		shape.bottom_radius = rng.randf_range(10.0, 18.0)
+		shape.top_radius = 0.8
+		shape.height = rng.randf_range(22.0, 38.0)
+		shape.radial_segments = 7
+		mountain.mesh = shape
+		mountain.position = Vector3(rng.randf_range(-105.0, 105.0), shape.height * 0.5 - 2.0, rng.randf_range(-105.0, 105.0))
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(0.20, 0.27, 0.25).lerp(Color(0.38, 0.40, 0.36), rng.randf())
+		material.roughness = 1.0
+		mountain.material_override = material
+		add_child(mountain)
+
+func _build_river() -> void:
+	var river := MeshInstance3D.new()
+	river.name = "ForestRiver"
+	var surface := PlaneMesh.new()
+	surface.size = Vector2(9.0, 150.0)
+	river.mesh = surface
+	river.position = Vector3(24.0, 0.035, 0.0)
+	var water := StandardMaterial3D.new()
+	water.albedo_color = Color(0.10, 0.34, 0.43, 0.78)
+	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	water.metallic = 0.18
+	water.roughness = 0.16
+	water.cull_mode = BaseMaterial3D.CULL_DISABLED
+	river.material_override = water
+	add_child(river)
+
+	var bank_material := StandardMaterial3D.new()
+	bank_material.albedo_color = Color(0.30, 0.28, 0.20)
+	bank_material.roughness = 1.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 6251
+	for side in [-1.0, 1.0]:
+		for i in range(32):
+			var bank_rock := MeshInstance3D.new()
+			var rock_mesh := SphereMesh.new()
+			rock_mesh.radius = rng.randf_range(0.35, 0.85)
+			rock_mesh.height = rock_mesh.radius * 1.3
+			bank_rock.mesh = rock_mesh
+			bank_rock.position = Vector3(24.0 + side * rng.randf_range(5.0, 7.0), 0.25, rng.randf_range(-72.0, 72.0))
+			bank_rock.scale = Vector3(1.4, 0.7, 1.0)
+			bank_rock.material_override = bank_material
+			add_child(bank_rock)
 
 func _build_forest() -> void:
 	var rng := RandomNumberGenerator.new()
