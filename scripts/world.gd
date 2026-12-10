@@ -4,6 +4,7 @@ const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 const WILDLIFE_SCRIPT = preload("res://scripts/wildlife.gd")
 const WEATHER_SCRIPT = preload("res://scripts/weather.gd")
 const WIND_SHADER = preload("res://shaders/wind.gdshader")
+const RIVER_WATER_SHADER = preload("res://shaders/river_water.gdshader")
 
 var world_environment: Environment
 var sun_light: DirectionalLight3D
@@ -336,40 +337,113 @@ func _build_cave() -> void:
 		deposit.position = Vector3(cave_x + [-2.8, 2.8, 0.0][i], floor_y + 0.75, cave_z + [6.0, 8.0, 12.0][i])
 		add_child(deposit)
 
-func _build_river() -> void:
-	var river := MeshInstance3D.new()
-	river.name = "ForestRiver"
-	var surface := PlaneMesh.new()
-	surface.size = Vector2(9.0, 150.0)
-	river.mesh = surface
-	river.position = Vector3(24.0, _terrain_height(24.0, 0.0) + 0.08, 0.0)
-	var water := StandardMaterial3D.new()
-	water.albedo_color = Color(0.10, 0.34, 0.43, 0.78)
-	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	water.metallic = 0.18
-	water.roughness = 0.16
-	water.cull_mode = BaseMaterial3D.CULL_DISABLED
-	river.material_override = water
-	add_child(river)
+func _river_center_x(z: float) -> float:
+	return 24.0 + sin(z * 0.043) * 3.1 + sin(z * 0.105 + 0.7) * 0.85
 
-	var bank_material := StandardMaterial3D.new()
-	bank_material.albedo_color = Color(0.30, 0.28, 0.20)
-	bank_material.roughness = 1.0
+
+func _river_width(z: float) -> float:
+	return 4.25 + sin(z * 0.071 + 1.2) * 0.48 + cos(z * 0.137) * 0.22
+
+
+func _river_vertex(z: float, across: float) -> Vector3:
+	var center_x := _river_center_x(z)
+	var x := center_x + across * _river_width(z)
+	var water_level := _terrain_height(center_x, z) + 0.78
+	return Vector3(x, water_level + (1.0 - absf(across)) * 0.025, z)
+
+
+func _build_river() -> void:
+	var river_root := Node3D.new()
+	river_root.name = "ForestRiver"
+	add_child(river_root)
+
+	# Curved ribbon mesh with gently changing width and valley-following height.
+	var river_surface := SurfaceTool.new()
+	river_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var length_steps := 120
+	var width_steps := 18
+	for z_index in range(length_steps):
+		var z0 := -75.0 + float(z_index) * 150.0 / float(length_steps)
+		var z1 := -75.0 + float(z_index + 1) * 150.0 / float(length_steps)
+		for x_index in range(width_steps):
+			var across0 := -1.0 + 2.0 * float(x_index) / float(width_steps)
+			var across1 := -1.0 + 2.0 * float(x_index + 1) / float(width_steps)
+			var p00 := _river_vertex(z0, across0)
+			var p10 := _river_vertex(z1, across0)
+			var p01 := _river_vertex(z0, across1)
+			var p11 := _river_vertex(z1, across1)
+			river_surface.set_uv(Vector2(float(x_index) / width_steps, float(z_index) / length_steps))
+			river_surface.add_vertex(p00)
+			river_surface.set_uv(Vector2(float(x_index) / width_steps, float(z_index + 1) / length_steps))
+			river_surface.add_vertex(p10)
+			river_surface.set_uv(Vector2(float(x_index + 1) / width_steps, float(z_index) / length_steps))
+			river_surface.add_vertex(p01)
+			river_surface.set_uv(Vector2(float(x_index + 1) / width_steps, float(z_index) / length_steps))
+			river_surface.add_vertex(p01)
+			river_surface.set_uv(Vector2(float(x_index) / width_steps, float(z_index + 1) / length_steps))
+			river_surface.add_vertex(p10)
+			river_surface.set_uv(Vector2(float(x_index + 1) / width_steps, float(z_index + 1) / length_steps))
+			river_surface.add_vertex(p11)
+	river_surface.generate_normals()
+
+	var water := MeshInstance3D.new()
+	water.name = "AnimatedCurvedWater"
+	water.mesh = river_surface.commit()
+	var water_material := ShaderMaterial.new()
+	water_material.shader = RIVER_WATER_SHADER
+	water_material.set_shader_parameter("shallow_color", Color(0.24, 0.55, 0.58, 0.94))
+	water_material.set_shader_parameter("deep_color", Color(0.025, 0.16, 0.23, 0.96))
+	water_material.set_shader_parameter("foam_color", Color(0.72, 0.86, 0.82, 0.82))
+	water_material.set_shader_parameter("wave_strength", 0.035)
+	water.material_override = water_material
+	river_root.add_child(water)
+
+	# Rounded stones and gravel make both banks irregular; pebbles are visible in shallows.
+	var palette := [
+		Color(0.25, 0.27, 0.24),
+		Color(0.36, 0.34, 0.28),
+		Color(0.20, 0.23, 0.22),
+		Color(0.43, 0.40, 0.33)
+	]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6251
 	for side in [-1.0, 1.0]:
-		for i in range(32):
-			var bank_rock := MeshInstance3D.new()
+		for i in range(54):
+			var z := rng.randf_range(-73.0, 73.0)
+			var rock_x := _river_center_x(z) + side * (_river_width(z) + rng.randf_range(0.25, 2.2))
+			var rock := MeshInstance3D.new()
 			var rock_mesh := SphereMesh.new()
-			rock_mesh.radius = rng.randf_range(0.35, 0.85)
-			rock_mesh.height = rock_mesh.radius * 1.3
-			bank_rock.mesh = rock_mesh
-			var rock_x := 24.0 + side * rng.randf_range(5.0, 7.0)
-			var rock_z := rng.randf_range(-72.0, 72.0)
-			bank_rock.position = Vector3(rock_x, _terrain_height(rock_x, rock_z) + 0.25, rock_z)
-			bank_rock.scale = Vector3(1.4, 0.7, 1.0)
-			bank_rock.material_override = bank_material
-			add_child(bank_rock)
+			rock_mesh.radial_segments = 9
+			rock_mesh.rings = 5
+			rock_mesh.radius = rng.randf_range(0.22, 0.72)
+			rock_mesh.height = rock_mesh.radius * rng.randf_range(0.65, 1.15)
+			rock.mesh = rock_mesh
+			rock.position = Vector3(rock_x, _terrain_height(rock_x, z) + rock_mesh.radius * 0.24, z)
+			rock.scale = Vector3(rng.randf_range(1.0, 1.8), 0.72, rng.randf_range(0.8, 1.35))
+			var stone_material := StandardMaterial3D.new()
+			stone_material.albedo_color = palette[rng.randi_range(0, palette.size() - 1)]
+			stone_material.roughness = 0.94
+			rock.material_override = stone_material
+			river_root.add_child(rock)
+
+	for i in range(34):
+		var z := rng.randf_range(-70.0, 70.0)
+		var across := rng.randf_range(-0.78, 0.78)
+		var center_x := _river_center_x(z)
+		var pebble := MeshInstance3D.new()
+		var pebble_mesh := SphereMesh.new()
+		pebble_mesh.radial_segments = 8
+		pebble_mesh.rings = 4
+		pebble_mesh.radius = rng.randf_range(0.16, 0.38)
+		pebble_mesh.height = pebble_mesh.radius * 0.55
+		pebble.mesh = pebble_mesh
+		pebble.position = Vector3(center_x + across * _river_width(z), _terrain_height(center_x, z) + 0.40, z)
+		pebble.scale = Vector3(1.5, 0.55, 1.0)
+		var pebble_material := StandardMaterial3D.new()
+		pebble_material.albedo_color = Color(0.30, 0.34, 0.32)
+		pebble_material.roughness = 0.72
+		pebble.material_override = pebble_material
+		river_root.add_child(pebble)
 
 func _make_wind_material(color: Color) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
