@@ -8,7 +8,10 @@ A 3D open-world survival game prototype built with **Godot 4**.
 - Third-person camera with first-person toggle.
 - Basic WASD movement and jumping.
 - Collectible wood and stone resources.
-- Starter hunger and thirst meters.
+- Health, hunger, and thirst meters.
+- Collectible berries and raw meat.
+- Basic wildlife: wandering deer that flee from the player.
+- Basic hunting with F and eating with Q.
 - Basic shelter construction (cost: 6 wood + 4 stone).
 - Desktop keyboard and mouse controls.
 
@@ -33,6 +36,8 @@ A 3D open-world survival game prototype built with **Godot 4**.
 | Mouse | Look around |
 | V | Toggle first/third person |
 | E | Collect nearby wood or stone |
+| F | Hit nearby wildlife |
+| Q | Eat collected food |
 | B | Build a basic shelter (6 wood + 4 stone) |
 | Esc | Release/capture mouse |
 
@@ -42,4 +47,4 @@ A 3D open-world survival game prototype built with **Godot 4**.
 2. Alpha: crafting, shelter building, wildlife, combat, multiplayer tests.
 3. Release: larger world, persistent servers, Windows and Android builds.
 
-> The shelter is currently a visual prototype without full collision/build-placement validation. This repository contains source files only; a playable exported build has not yet been produced or tested.
+> Wildlife, hunting, and food are early prototypes; raw meat is intentionally unsafe to eat. The shelter is currently a visual prototype without full collision/build-placement validation. This repository contains source files only; a playable exported build has not yet been produced or tested.
