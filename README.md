@@ -10,7 +10,7 @@ A 3D open-world survival game prototype built with **Godot 4**.
 - Animated wind shader gently sways tree crowns, grass, and shrubs.
 - Dynamic weather prototype: clear skies, fog, rain, and storm flashes.
 - Procedural rolling terrain with generated triangle mesh and matching collision.
-- Layered faceted mountain silhouettes with irregular rocky shoulders, three optimized multimesh layers of boulders, stones, and pebbles, forest-floor leaf litter, fern-like plants, and fallen logs, a visual river with rocky banks, and an explorable cave entrance with glowing ore collectibles.
+- Layered faceted mountain silhouettes with irregular rocky shoulders, three optimized multimesh layers of boulders, stones, and pebbles, forest-floor leaf litter, fern-like plants, and fallen logs, a procedurally curved variable-width river with animated shader water, rocky banks, and submerged shallows stones, plus an explorable cave entrance with glowing ore collectibles.
 - A continuous day/night lighting cycle.
 - Third-person camera with first-person toggle.
 - Basic WASD movement and jumping.
@@ -73,4 +73,4 @@ A 3D open-world survival game prototype built with **Godot 4**.
 2. Alpha: crafting, shelter building, wildlife, combat, multiplayer tests.
 3. Release: larger world, persistent servers, Windows and Android builds.
 
- > Trees, grass, and shrubs are procedural prototype geometry, not scanned or hand-authored production foliage assets. The river is still a visual water surface without swimming or water physics, and the distant mountains are visual skyline elements. The terrain is a first procedural heightfield-style mesh, not a sculpted AAA landscape; swimming, water physics, and terrain elevation are not implemented yet. The day/night cycle is an early lighting prototype. Wildlife, hunting, and food are early prototypes; raw meat is intentionally unsafe to eat. The shelter is currently a visual prototype without full collision/build-placement validation. This repository contains source files only; a playable exported build has not yet been produced or tested.
+ > Trees, grass, and shrubs are procedural prototype geometry, not scanned or hand-authored production foliage assets. The river is a curved visual water surface with animated shader detail; it still has no swimming, current simulation, or water physics. The distant mountains are visual skyline elements. The terrain is a first procedural heightfield-style mesh, not a sculpted AAA landscape. The day/night cycle is an early lighting prototype. Wildlife, hunting, and food are early prototypes; raw meat is intentionally unsafe to eat. The shelter is currently a visual prototype without full collision/build-placement validation. This repository contains source files only; a playable exported build has not yet been produced or tested.
