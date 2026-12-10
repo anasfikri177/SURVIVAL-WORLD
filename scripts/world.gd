@@ -254,6 +254,29 @@ func _build_cave() -> void:
 		ore.position = Vector3(cave_x + rng.randf_range(-2.2, 2.2), floor_y + 0.48, cave_z + rng.randf_range(4.0, 11.0))
 		add_child(ore)
 
+	for i in range(3):
+		var deposit := StaticBody3D.new()
+		deposit.name = "MineableOreVein_%02d" % i
+		deposit.add_to_group("mineable")
+		deposit.set_meta("mine_health", 3)
+		var deposit_mesh := MeshInstance3D.new()
+		var deposit_shape := SphereMesh.new()
+		deposit_shape.radius = 0.72
+		deposit_shape.height = 1.1
+		deposit_mesh.mesh = deposit_shape
+		var deposit_material := StandardMaterial3D.new()
+		deposit_material.albedo_color = Color(0.16, 0.25, 0.28)
+		deposit_material.roughness = 0.85
+		deposit_mesh.material_override = deposit_material
+		deposit.add_child(deposit_mesh)
+		var deposit_collision := CollisionShape3D.new()
+		var deposit_hitbox := SphereShape3D.new()
+		deposit_hitbox.radius = 0.78
+		deposit_collision.shape = deposit_hitbox
+		deposit.add_child(deposit_collision)
+		deposit.position = Vector3(cave_x + [-2.8, 2.8, 0.0][i], floor_y + 0.75, cave_z + [6.0, 8.0, 12.0][i])
+		add_child(deposit)
+
 func _build_river() -> void:
 	var river := MeshInstance3D.new()
 	river.name = "ForestRiver"
