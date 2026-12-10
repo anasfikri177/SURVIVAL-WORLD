@@ -8,7 +8,7 @@ const INTERACT_DISTANCE := 3.2
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var camera_pitch := 0.0
 var first_person := false
-var inventory := {"حجر": 0}
+var inventory := {"حجر": 0, "خشب": 0}
 var hunger := 100.0
 var thirst := 100.0
 var survival_clock := 0.0
@@ -74,7 +74,7 @@ func _create_hud() -> void:
 	hint_label.offset_bottom = -20
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.add_theme_font_size_override("font_size", 17)
-	hint_label.text = "WASD حركة  |  Space قفز  |  V تبديل الكاميرا  |  E جمع الموارد  |  Esc تحرير الفأرة"
+	hint_label.text = "WASD حركة | Space قفز | V الكاميرا | E جمع | B بناء مأوى | Esc الفأرة"
 	layer.add_child(hint_label)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -91,6 +91,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_update_camera_mode()
 		elif event.keycode == KEY_E:
 			_try_collect()
+		elif event.keycode == KEY_B:
+			_try_build_shelter()
 
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
@@ -140,7 +142,7 @@ func _try_collect() -> void:
 	query.exclude = [get_rid()]
 	var result := get_world_3d().direct_space_state.intersect_ray(query)
 	if result.is_empty():
-		hint_label.text = "ما كاين حتى مورد قريب. قرب من الحجر وجرّب E."
+		hint_label.text = "ما كاين حتى مورد قريب. قرب من الخشب أو الحجر واضغط E."
 		return
 
 	var target = result.get("collider")
@@ -153,7 +155,45 @@ func _try_collect() -> void:
 	else:
 		hint_label.text = "هذا الشيء غير قابل للجمع حالياً."
 
+func _try_build_shelter() -> void:
+	var wood_count := int(inventory.get("خشب", 0))
+	var stone_count := int(inventory.get("حجر", 0))
+	if wood_count < 6 or stone_count < 4:
+		hint_label.text = "لبناء مأوى تحتاج 6 خشب و4 حجارة. عندك %d خشب و%d حجارة." % [wood_count, stone_count]
+		return
+
+	inventory["خشب"] = wood_count - 6
+	inventory["حجر"] = stone_count - 4
+	_build_shelter()
+	hint_label.text = "بنيت مأوى بسيطاً! استمر في جمع الموارد."
+
+func _build_shelter() -> void:
+	var shelter := Node3D.new()
+	shelter.name = "PlayerShelter"
+	var forward := -global_transform.basis.z
+	shelter.global_position = global_position + forward * 4.0
+	shelter.rotation.y = rotation.y
+	get_tree().current_scene.add_child(shelter)
+
+	_add_shelter_piece(shelter, Vector3(4.2, 0.18, 4.2), Vector3(0.0, 0.1, 0.0))
+	_add_shelter_piece(shelter, Vector3(4.2, 2.2, 0.18), Vector3(0.0, 1.2, -2.0))
+	_add_shelter_piece(shelter, Vector3(0.18, 2.2, 4.0), Vector3(-2.0, 1.2, 0.0))
+	_add_shelter_piece(shelter, Vector3(0.18, 2.2, 4.0), Vector3(2.0, 1.2, 0.0))
+	_add_shelter_piece(shelter, Vector3(4.5, 0.18, 4.5), Vector3(0.0, 2.35, 0.0))
+
+func _add_shelter_piece(parent: Node3D, piece_size: Vector3, piece_position: Vector3) -> void:
+	var piece := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = piece_size
+	piece.mesh = box
+	piece.position = piece_position
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.34, 0.20, 0.10)
+	material.roughness = 1.0
+	piece.material_override = material
+	parent.add_child(piece)
+
 func _update_hud() -> void:
-	status_label.text = "SURVIVAL WORLD\nالجوع: %d%%   العطش: %d%%\nالحجارة: %d" % [
-		int(hunger), int(thirst), int(inventory.get("حجر", 0))
+	status_label.text = "SURVIVAL WORLD\nالجوع: %d%%   العطش: %d%%\nالخشب: %d   الحجارة: %d" % [
+		int(hunger), int(thirst), int(inventory.get("خشب", 0)), int(inventory.get("حجر", 0))
 	]
