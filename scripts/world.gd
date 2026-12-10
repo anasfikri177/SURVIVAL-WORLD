@@ -14,6 +14,7 @@ func _ready() -> void:
 	_build_mountains()
 	_build_river()
 	_build_forest()
+	_build_ground_cover()
 	_build_resources()
 	_spawn_player()
 	_spawn_wildlife()
@@ -200,6 +201,62 @@ func _create_tree(pos: Vector3, scale_factor: float) -> void:
 	crown.material_override = leaves
 	tree.add_child(crown)
 	add_child(tree)
+
+
+func _build_ground_cover() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 90217
+
+	var grass_multimesh := MultiMesh.new()
+	grass_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	var blade := BoxMesh.new()
+	blade.size = Vector3(0.09, 0.62, 0.09)
+	grass_multimesh.mesh = blade
+	grass_multimesh.instance_count = 1800
+
+	for i in range(grass_multimesh.instance_count):
+		var x := rng.randf_range(-86.0, 86.0)
+		var z := rng.randf_range(-86.0, 86.0)
+		if Vector2(x, z).length() < 8.0 or absf(x - 24.0) < 6.0:
+			x = rng.randf_range(-86.0, 86.0)
+			z = rng.randf_range(-86.0, 86.0)
+		var blade_height := rng.randf_range(0.55, 1.15)
+		var blade_width := rng.randf_range(0.65, 1.25)
+		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(blade_width, blade_height, blade_width))
+		var position := Vector3(x, _terrain_height(x, z) + blade_height * 0.3, z)
+		grass_multimesh.set_instance_transform(i, Transform3D(basis, position))
+
+	var grass_instance := MultiMeshInstance3D.new()
+	grass_instance.name = "ForestGrass"
+	grass_instance.multimesh = grass_multimesh
+	var grass_material := StandardMaterial3D.new()
+	grass_material.albedo_color = Color(0.25, 0.39, 0.16)
+	grass_material.roughness = 1.0
+	grass_instance.material_override = grass_material
+	add_child(grass_instance)
+
+	var shrub_multimesh := MultiMesh.new()
+	shrub_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	var shrub_mesh := SphereMesh.new()
+	shrub_mesh.radius = 0.55
+	shrub_mesh.height = 0.8
+	shrub_multimesh.mesh = shrub_mesh
+	shrub_multimesh.instance_count = 95
+	for i in range(shrub_multimesh.instance_count):
+		var x := rng.randf_range(-82.0, 82.0)
+		var z := rng.randf_range(-82.0, 82.0)
+		var size := rng.randf_range(0.65, 1.5)
+		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(size, size, size))
+		shrub_multimesh.set_instance_transform(i, Transform3D(basis, Vector3(x, _terrain_height(x, z) + 0.35 * size, z)))
+
+	var shrub_instance := MultiMeshInstance3D.new()
+	shrub_instance.name = "ForestShrubs"
+	shrub_instance.multimesh = shrub_multimesh
+	var shrub_material := StandardMaterial3D.new()
+	shrub_material.albedo_color = Color(0.12, 0.28, 0.10)
+	shrub_material.roughness = 1.0
+	shrub_instance.material_override = shrub_material
+	add_child(shrub_instance)
 
 func _build_resources() -> void:
 	var rng := RandomNumberGenerator.new()
