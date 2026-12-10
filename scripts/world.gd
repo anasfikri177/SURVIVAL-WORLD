@@ -8,7 +8,6 @@ const WIND_SHADER = preload("res://shaders/wind.gdshader")
 var world_environment: Environment
 var sun_light: DirectionalLight3D
 var day_clock := 0.0
-var foliage_wind_material: ShaderMaterial
 const DAY_LENGTH := 300.0
 
 func _ready() -> void:
@@ -16,7 +15,6 @@ func _ready() -> void:
 	_build_ground()
 	_build_mountains()
 	_build_river()
-	foliage_wind_material = _make_wind_material()
 	_build_forest()
 	_build_ground_cover()
 	_build_resources()
@@ -169,10 +167,10 @@ func _build_river() -> void:
 			bank_rock.material_override = bank_material
 			add_child(bank_rock)
 
-func _make_wind_material() -> ShaderMaterial:
+func _make_wind_material(color: Color) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = WIND_SHADER
-	material.set_shader_parameter("wind_strength", 0.075)
+	material.set_shader_parameter("foliage_color", color)\n\tmaterial.set_shader_parameter("wind_strength", 0.075)
 	material.set_shader_parameter("wind_speed", 1.25)
 	return material
 
@@ -211,7 +209,7 @@ func _create_tree(pos: Vector3, scale_factor: float) -> void:
 	crown.position.y = 3.8
 	var leaves := StandardMaterial3D.new()
 	leaves.albedo_color = Color(0.10, 0.25, 0.10)
-	crown.material_override = foliage_wind_material
+	crown.material_override = _make_wind_material(Color(0.10, 0.25, 0.10))
 	tree.add_child(crown)
 	add_child(tree)
 
@@ -245,7 +243,7 @@ func _build_ground_cover() -> void:
 	var grass_material := StandardMaterial3D.new()
 	grass_material.albedo_color = Color(0.25, 0.39, 0.16)
 	grass_material.roughness = 1.0
-	grass_instance.material_override = foliage_wind_material
+	grass_instance.material_override = _make_wind_material(Color(0.25, 0.39, 0.16))
 	add_child(grass_instance)
 
 	var shrub_multimesh := MultiMesh.new()
@@ -268,7 +266,7 @@ func _build_ground_cover() -> void:
 	var shrub_material := StandardMaterial3D.new()
 	shrub_material.albedo_color = Color(0.12, 0.28, 0.10)
 	shrub_material.roughness = 1.0
-	shrub_instance.material_override = foliage_wind_material
+	shrub_instance.material_override = _make_wind_material(Color(0.12, 0.28, 0.10))
 	add_child(shrub_instance)
 
 func _build_resources() -> void:
