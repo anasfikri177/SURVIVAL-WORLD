@@ -10,11 +10,11 @@ A 3D open-world survival game prototype built with **Godot 4**.
 - Animated wind shader gently sways tree crowns, grass, and shrubs.
 - Dynamic weather prototype: clear skies, fog, rain, and storm flashes.
 - Procedural rolling terrain with generated triangle mesh and matching collision.
-- Distant low-poly mountain skyline and a visual river with rocky banks.
+- Distant low-poly mountain skyline, a visual river with rocky banks, and an explorable cave entrance with glowing ore collectibles.
 - A continuous day/night lighting cycle.
 - Third-person camera with first-person toggle.
 - Basic WASD movement and jumping.
-- Collectible wood and stone resources.
+- Collectible wood, stone, and cave ore resources.
 - Health, hunger, and thirst meters.
 - Collectible berries and raw meat.
 - Basic wildlife: wandering deer that flee from the player.
