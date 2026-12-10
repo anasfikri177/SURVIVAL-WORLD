@@ -14,10 +14,15 @@ var environment: Environment
 var player: Node3D
 var storm_flash_timer := 0.0
 var base_sun_energy := 1.0
+var wet_terrain: MeshInstance3D
+var dry_ground_color := Color(0.23, 0.34, 0.18)
 
 func _ready() -> void:
 	rng.randomize()
 	player = get_parent().get_node_or_null("Player")
+	var wet_surfaces := get_tree().get_nodes_in_group("weather_wettable")
+	if not wet_surfaces.is_empty():
+		wet_terrain = wet_surfaces[0] as MeshInstance3D
 	var world_environment := get_parent().get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if world_environment:
 		environment = world_environment.environment
@@ -90,6 +95,13 @@ func _set_weather(next_state: String) -> void:
 	if not rain:
 		return
 	rain.emitting = next_state == "rain" or next_state == "storm"
+	var is_wet := next_state == "rain" or next_state == "storm"
+	for puddle in get_tree().get_nodes_in_group("rain_puddles"):
+		puddle.visible = is_wet
+	if wet_terrain and wet_terrain.material_override is StandardMaterial3D:
+		var ground_material := wet_terrain.material_override as StandardMaterial3D
+		ground_material.albedo_color = Color(0.12, 0.22, 0.14) if is_wet else dry_ground_color
+		ground_material.roughness = 0.62 if is_wet else 1.0
 	if environment:
 		match next_state:
 			"clear":
