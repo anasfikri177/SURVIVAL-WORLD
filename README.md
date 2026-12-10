@@ -22,6 +22,7 @@ A 3D open-world survival game prototype built with **Godot 4**.
 - Inventory bag panel (I) showing resource counts, food, crafted equipment, and the active quickbar slot.
 - Enhanced procedural survivor character with a field cap and brim, visible facial features, neck gaiter, layered chest webbing, reinforced vest seams, shoulder and hip pouches, backpack attachments, knee guards, detailed boot soles, glove cuffs, articulated limbs, and a lightweight walk cycle. Locomotion now adds subtle upper-body counter-swing, idle breathing, and camera step-bob while keeping the collision body stable. This remains a procedural prototype mesh, not a scanned or rigged production character.
 - Three visual outfit color presets (traveler, forest camouflage, desert survivor), cycled with G; these are material variations, not separate modeled clothing sets.
+- Initial appearance controls: H cycles three procedural hair silhouettes, and N toggles the field cap independently. These are prototype geometry options, not a full character creator.
 - Health, hunger, and thirst meters.
 - Collectible berries and raw meat.
 - Basic wildlife: wandering deer that flee from the player.
@@ -62,6 +63,8 @@ A 3D open-world survival game prototype built with **Godot 4**.
 | R | Use the selected food item (berries or raw meat) |
 | I | Open/close the inventory bag panel |
 | G | Cycle the character's three visual outfit presets |
+| H | Cycle the three procedural hairstyles |
+| N | Toggle the field cap on/off |
 | F | Hit nearby wildlife |
 | Q | Eat collected food |
 | B | Build a basic shelter (6 wood + 4 stone) |
