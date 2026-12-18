@@ -1,0 +1,43 @@
+# SURVIVAL WORLD — Unity implementation log
+
+## Current repository milestone
+
+The Unity source scaffold now contains:
+
+- Third-person movement relative to camera direction, with sprint and jump.
+- Orbit camera with right-mouse look and a sphere-cast camera obstruction check.
+- Health, hunger, and thirst simulation.
+- Basic inventory counts and raycast-based resource pickup.
+- On-screen prototype HUD for survival meters, controls, and backpack counts.
+- An Editor scene builder that creates a repeatable forest greybox, player, camera, directional light, and three starter resource nodes.
+- A setup README describing the Unity project import and first-scene generation.
+
+## How to generate the greybox scene
+
+In the Unity Editor, open the `UnityProject` folder as a project, wait for script compilation, then run:
+
+`Survival World > Build Starter Scene`
+
+The builder saves `Assets/Scenes/SurvivalWorld.unity`.
+
+## Controls in this milestone
+
+- WASD: move relative to camera
+- Left Shift: sprint
+- Space: jump
+- Hold right mouse button: orbit camera
+- Escape: unlock cursor
+- E: collect the resource under the camera reticle
+
+## Verification status
+
+These are source changes committed to GitHub. They have **not** been compiled or executed in Unity in this environment. The generated scene is created only when the Editor menu command is run. Primitive geometry is temporary greybox art, not production assets.
+
+## Known next work
+
+1. Verify compile and play mode in the installed Unity 6 LTS editor.
+2. Add a proper Input System action asset and mobile touch controls.
+3. Replace the capsule and primitive trees with licensed, optimized assets.
+4. Add resource prompts, interaction feedback, inventory UI, and save/load.
+5. Add terrain shaping, streaming, water, weather, and wildlife.
+6. Profile Windows and Android separately before increasing world scale.
