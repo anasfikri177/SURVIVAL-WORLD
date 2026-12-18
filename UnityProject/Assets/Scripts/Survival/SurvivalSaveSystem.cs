@@ -32,6 +32,11 @@ namespace SurvivalWorld
             inventory = GetComponent<SurvivalInventory>();
         }
 
+        private void Start()
+        {
+            Load();
+        }
+
         private void Update()
         {
             if (Input.GetKeyDown(saveKey)) Save();
