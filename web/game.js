@@ -48,6 +48,35 @@ const riverLine=new THREE.Mesh(new THREE.TubeGeometry(riverCurve,100,3.2,8,false
 for(let i=0;i<18;i++){const p=riverCurve.getPoint(i/18);rock(p.x+4,p.z+3,.35+Math.random()*.45);rock(p.x-4,p.z-3,.3+Math.random()*.4)}
 // Distant mountain silhouettes.
 for(let i=0;i<18;i++){const a=i/18*Math.PI*2,r=125;const m=new THREE.Mesh(new THREE.ConeGeometry(12+Math.random()*14,30+Math.random()*28,6),mat(0x586b65));m.position.set(Math.cos(a)*r,18,Math.sin(a)*r);m.rotation.y=Math.random();world.add(m)}
+// Ambient wildlife: deer roam the forest and flee when the survivor approaches.
+const wildlife=[];
+const deerBodyMat=mat(0x806348),deerDarkMat=mat(0x46372d),deerEyeMat=mat(0x171512);
+function createDeer(x,z){
+  const animal=new THREE.Group();animal.position.set(x,terrainHeight(x,z),z);
+  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.78,4,7),deerBodyMat);body.rotation.z=Math.PI/2;body.position.y=1.02;body.castShadow=true;animal.add(body);
+  const neck=new THREE.Mesh(new THREE.CapsuleGeometry(.16,.42,3,6),deerBodyMat);neck.position.set(0,1.28,-.38);neck.rotation.x=-.45;neck.castShadow=true;animal.add(neck);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.19,8,7),deerBodyMat);head.position.set(0,1.48,-.62);animal.add(head);
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(.075,7,6),deerDarkMat);nose.position.set(0,1.43,-.79);animal.add(nose);
+  for(const side of [-1,1]){
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(.035,6,5),deerEyeMat);eye.position.set(side*.17,1.51,-.66);animal.add(eye);
+    for(const zLeg of [-.25,.32]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,.62,6),deerDarkMat);leg.position.set(side*.2,.48,zLeg);leg.castShadow=true;animal.add(leg)}
+    const ear=new THREE.Mesh(new THREE.ConeGeometry(.055,.2,5),deerDarkMat);ear.position.set(side*.14,1.67,-.53);ear.rotation.z=side*.35;animal.add(ear);
+  }
+  world.add(animal);wildlife.push({group:animal,heading:Math.random()*Math.PI*2,turn:0.4+Math.random()*.8,speed:.65+Math.random()*.45,phase:Math.random()*6});
+}
+for(let i=0;i<7;i++){const a=Math.random()*Math.PI*2,r=22+Math.random()*72;createDeer(Math.cos(a)*r,Math.sin(a)*r)}
+function updateWildlife(dt){
+  for(const animal of wildlife){
+    const g=animal.group,dx=g.position.x-player.position.x,dz=g.position.z-player.position.z,distance=Math.hypot(dx,dz);
+    if(distance<11&&distance>.01){animal.heading=Math.atan2(dx,dz);animal.speed=4.2}
+    else{animal.turn-=dt;if(animal.turn<=0){animal.heading+=(Math.random()-.5)*1.5;animal.turn=1.5+Math.random()*3}animal.speed=.55}
+    g.position.x=THREE.MathUtils.clamp(g.position.x+Math.sin(animal.heading)*animal.speed*dt,-115,115);
+    g.position.z=THREE.MathUtils.clamp(g.position.z+Math.cos(animal.heading)*animal.speed*dt,-115,115);
+    g.position.y=terrainHeight(g.position.x,g.position.z);g.rotation.y=animal.heading;
+    animal.phase+=dt*animal.speed*3;
+    g.children.forEach((part,index)=>{if([5,6,9,10].includes(index))part.rotation.x=Math.sin(animal.phase+index)*.22});
+  }
+}
 // Survivor model.
 const player=new THREE.Group();scene.add(player);const skin=mat(0x986e50),cloth=mat(0x34443b),vest=mat(0x252e29),pants=mat(0x30342e),boots=mat(0x171b18);
 function capsule(parent,r,h,material,x,y,z){const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,h,4,8),material);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m}
@@ -81,6 +110,7 @@ function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-prev
 const forward=Number(keys.KeyW||keys.ArrowUp||moveTouch.forward)-Number(keys.KeyS||keys.ArrowDown||moveTouch.back),side=Number(keys.KeyD||keys.ArrowRight||moveTouch.right)-Number(keys.KeyA||keys.ArrowLeft||moveTouch.left);
 const dir=new THREE.Vector3(side,0,-forward);if(dir.lengthSq()>0){dir.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);const speed=(keys.ShiftLeft?7.4:4.4);const step=dir.multiplyScalar(speed*dt);const nextX=player.position.x+step.x,nextZ=player.position.z+step.z;const blocked=(x,z)=>obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.radius+.42);if(!blocked(nextX,player.position.z))player.position.x=nextX;if(!blocked(player.position.x,nextZ))player.position.z=nextZ;player.rotation.y=Math.atan2(dir.x,dir.z)}
 const groundY=terrainHeight(player.position.x,player.position.z);if(player.userData.jump&&!player.userData.airborne){player.userData.vy=player.userData.jump;player.userData.jump=0;player.userData.airborne=true}if(player.userData.airborne){player.userData.vy=(player.userData.vy||0)-13*dt;player.position.y+=player.userData.vy*dt;if(player.position.y<=groundY){player.position.y=groundY;player.userData.vy=0;player.userData.airborne=false}}if(!player.userData.airborne)player.position.y=groundY;cameraPivot.position.set(player.position.x,player.position.y+(firstPerson?1.88:1.55),player.position.z);const distance=firstPerson?.08:7.8;const cameraTarget=new THREE.Vector3(cameraPivot.position.x+Math.sin(yaw)*distance,cameraPivot.position.y+(firstPerson?0:2.35+Math.sin(pitch)*2.0),cameraPivot.position.z+Math.cos(yaw)*distance);camera.position.lerp(cameraTarget,1-Math.exp(-dt*9));camera.lookAt(cameraPivot.position.x,cameraPivot.position.y+(firstPerson?0:0.35),cameraPivot.position.z);
+updateWildlife(dt);
 if(survivalTick>1){hunger=Math.max(0,hunger-.18);thirst=Math.max(0,thirst-.28);if(hunger===0||thirst===0)health=Math.max(0,health-.5);survivalTick=0;updateHud()}
 const nearest=nearResource();$('prompt').textContent=nearest?'[ E ] COLLECT '+nearest.type:'';$('prompt').classList.toggle('show',!!nearest);
 if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show')}
