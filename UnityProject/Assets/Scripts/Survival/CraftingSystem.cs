@@ -11,6 +11,14 @@ namespace SurvivalWorld
             if (inventory == null) inventory = GetComponent<SurvivalInventory>();
         }
 
+        private void Update()
+        {
+            if (Input.GetKeyDown(KeyCode.C))
+                Debug.Log(TryCraftCampfire() ? "Crafted: Campfire Kit" : "Campfire needs 5 Wood and 3 Stone.");
+            if (Input.GetKeyDown(KeyCode.B))
+                Debug.Log(TryCraftBandage() ? "Crafted: Bandage" : "Bandage needs 3 Berries.");
+        }
+
         public bool TryCraftCampfire()
         {
             if (inventory == null || inventory.Count("Wood") < 5 || inventory.Count("Stone") < 3)
