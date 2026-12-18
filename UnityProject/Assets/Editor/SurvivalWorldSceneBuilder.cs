@@ -33,6 +33,7 @@ public static class SurvivalWorldSceneBuilder
         player.AddComponent<SurvivorController>();
         player.AddComponent<SurvivalStats>();
         player.AddComponent<SurvivalInventory>();
+        player.AddComponent<PlayerInteractor>();
         player.AddComponent<SurvivalHUD>();
 
         GameObject cameraObject = Camera.main.gameObject;
