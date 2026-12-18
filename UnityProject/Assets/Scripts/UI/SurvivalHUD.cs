@@ -28,14 +28,15 @@ namespace SurvivalWorld
             DrawBar(new Rect(18, 70, 220, 20), "THIRST", stats != null ? stats.thirst : 0f);
 
             GUI.Label(new Rect(18, 102, 420, 24), "WASD Move | Shift Sprint | Space Jump", bodyStyle);
-            GUI.Label(new Rect(18, 124, 420, 24), "Hold RMB + Mouse Look | Esc Unlock Cursor", bodyStyle);
+            GUI.Label(new Rect(18, 124, 520, 24), "Hold RMB + Mouse Look | Esc Unlock Cursor | E Collect", bodyStyle);
+            GUI.Label(new Rect(18, 146, 520, 24), "C Craft Campfire (5 Wood + 3 Stone) | B Craft Bandage (3 Berries)", bodyStyle);
 
             if (inventory != null)
             {
                 string contents = "BACKPACK  ";
                 foreach (KeyValuePair<string, int> item in inventory.Items)
                     contents += item.Key + ": " + item.Value + "   ";
-                GUI.Label(new Rect(18, 154, Mathf.Max(250, Screen.width - 36), 28), contents, bodyStyle);
+                GUI.Label(new Rect(18, 176, Mathf.Max(250, Screen.width - 36), 28), contents, bodyStyle);
             }
 
             if (interactor != null && !string.IsNullOrEmpty(interactor.CurrentPrompt))
