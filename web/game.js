@@ -1,0 +1,75 @@
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
+
+const $=id=>document.getElementById(id);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9ab0a0);
+scene.fog=new THREE.FogExp2(0x9ab0a0,.012);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,500);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.35:1.8));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+$('game').prepend(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xc9dfd4,0x35402b,2.0));
+const sun=new THREE.DirectionalLight(0xffe5c0,2.4);sun.position.set(-45,75,30);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);
+
+const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness});
+const groundMat=mat(0x53684a),barkMat=mat(0x554536),leafMats=[mat(0x294b35),mat(0x355b3c),mat(0x3e6543),mat(0x4b7046)],rockMat=mat(0x77796e),waterMat=new THREE.MeshStandardMaterial({color:0x4d8790,roughness:.22,metalness:.1,transparent:true,opacity:.88});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500,1,1),groundMat);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const world=new THREE.Group();scene.add(world);
+const resources=[];
+function tree(x,z,s=1){const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.24,.42,5.4,7),barkMat);trunk.position.y=2.7;trunk.castShadow=true;g.add(trunk);for(let i=0;i<3;i++){const crown=new THREE.Mesh(new THREE.ConeGeometry(2.35-i*.42,4.0,7),leafMats[(Math.random()*leafMats.length)|0]);crown.position.y=4.3+i*1.45;crown.rotation.y=i*.5;crown.castShadow=true;g.add(crown)}world.add(g)}
+function rock(x,z,s=1){const m=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),rockMat);m.position.set(x,s*.55,z);m.rotation.set(Math.random(),Math.random(),Math.random());m.castShadow=true;world.add(m)}
+function node(type,x,z){const group=new THREE.Group();group.position.set(x,0,z);let mesh;if(type==='WOOD'){mesh=new THREE.Mesh(new THREE.CylinderGeometry(.18,.24,1.5,7),barkMat);mesh.rotation.z=Math.PI/2;mesh.position.y=.22}else if(type==='STONE'){mesh=new THREE.Mesh(new THREE.DodecahedronGeometry(.55,0),rockMat);mesh.position.y=.42}else{mesh=new THREE.Mesh(new THREE.SphereGeometry(.42,8,6),mat(0x7e4050));mesh.position.y=.8}mesh.castShadow=true;group.add(mesh);world.add(group);resources.push({type,group,mesh,position:new THREE.Vector3(x,0,z),taken:false})}
+for(let i=0;i<210;i++){const a=Math.random()*Math.PI*2,r=12+Math.random()*95;const x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.hypot(x,z)>11)tree(x,z,.65+Math.random()*.9)}
+for(let i=0;i<70;i++){const a=Math.random()*Math.PI*2,r=7+Math.random()*88;rock(Math.cos(a)*r,Math.sin(a)*r,.25+Math.random()*.55)}
+for(let i=0;i<34;i++){const a=Math.random()*Math.PI*2,r=5+Math.random()*37;node(i%3===0?'BERRY':i%3===1?'WOOD':'STONE',Math.cos(a)*r,Math.sin(a)*r)}
+// Winding river, with a translucent surface and pebble banks.
+const riverPts=[];for(let i=0;i<9;i++)riverPts.push(new THREE.Vector3(-105+i*27,.07,Math.sin(i*.82)*10+18));
+const riverCurve=new THREE.CatmullRomCurve3(riverPts);const riverGeo=new THREE.BufferGeometry().setFromPoints(riverCurve.getPoints(100));
+const riverLine=new THREE.Mesh(new THREE.TubeGeometry(riverCurve,100,3.2,8,false),waterMat);riverLine.position.y=.02;world.add(riverLine);
+for(let i=0;i<18;i++){const p=riverCurve.getPoint(i/18);rock(p.x+4,p.z+3,.35+Math.random()*.45);rock(p.x-4,p.z-3,.3+Math.random()*.4)}
+// Distant mountain silhouettes.
+for(let i=0;i<18;i++){const a=i/18*Math.PI*2,r=125;const m=new THREE.Mesh(new THREE.ConeGeometry(12+Math.random()*14,30+Math.random()*28,6),mat(0x586b65));m.position.set(Math.cos(a)*r,18,Math.sin(a)*r);m.rotation.y=Math.random();world.add(m)}
+// Survivor model.
+const player=new THREE.Group();scene.add(player);const skin=mat(0x986e50),cloth=mat(0x34443b),vest=mat(0x252e29),pants=mat(0x30342e),boots=mat(0x171b18);
+function capsule(parent,r,h,material,x,y,z){const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,h,4,8),material);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m}
+capsule(player,.34,1.05,cloth,0,1.15,0);capsule(player,.24,.58,vest,0,1.28,-.08);capsule(player,.22,.23,skin,0,2.02,0);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.25,12,10),skin);head.position.y=2.02;player.add(head);
+const cap=new THREE.Mesh(new THREE.CylinderGeometry(.24,.25,.13,12),mat(0x303c32));cap.position.set(0,2.25,0);player.add(cap);
+for(const side of [-1,1]){capsule(player,.105,.62,cloth,side*.43,1.35,0);capsule(player,.12,.58,pants,side*.15,.48,0);capsule(player,.14,.18,boots,side*.15,.13,.06)}
+const backpack=new THREE.Mesh(new THREE.BoxGeometry(.48,.65,.24),mat(0x62543a));backpack.position.set(0,1.35,.27);player.add(backpack);
+const cameraPivot=new THREE.Object3D();scene.add(cameraPivot);let yaw=0,pitch=-.18,firstPerson=false;
+const inventory={WOOD:0,STONE:0,BERRY:0,CAMPFIRE:0};let health=100,hunger=100,thirst=100,clock=8*60,toastTimer=0;
+const keys={};let moveTouch={forward:false,back:false,left:false,right:false};let pointerLocked=false;
+function toast(s){$('toast').textContent=s;$('toast').classList.add('show');toastTimer=2.2}
+function updateHud(){for(const [k,v] of Object.entries({health,hunger,thirst})){$(k+'-bar').style.width=Math.max(0,v)+'%';$(k+'-value').textContent=Math.round(v)}$('clock').textContent=String(Math.floor(clock/60)%24).padStart(2,'0')+':'+String(Math.floor(clock%60)).padStart(2,'0');$('coords').textContent='SECTOR 01 · '+String(Math.round(player.position.x)).padStart(3,'0')+' / '+String(Math.round(player.position.z)).padStart(3,'0')}
+function inventoryUI(){$('items').innerHTML=Object.entries(inventory).map(([k,v])=>'<div class="item"><span>'+k+'</span><b>'+v+'</b></div>').join('')}
+function nearResource(){let best=null,dist=3.2;for(const r of resources){if(r.taken)continue;const d=player.position.distanceTo(r.position);if(d<dist){dist=d;best=r}}return best}
+function collect(){const r=nearResource();if(!r){toast('No resources nearby');return}r.taken=true;r.group.visible=false;inventory[r.type]=(inventory[r.type]||0)+1;if(r.type==='BERRY')hunger=Math.min(100,hunger+8);toast(r.type+' collected');inventoryUI();updateHud()}
+function craft(){if(inventory.WOOD<5||inventory.STONE<3){toast('Need 5 wood and 3 stone');return}inventory.WOOD-=5;inventory.STONE-=3;inventory.CAMPFIRE++;toast('Campfire kit crafted');inventoryUI()}
+function toggleInventory(){const p=$('inventory');p.classList.toggle('hidden');inventoryUI()}
+$('inventory-toggle').onclick=toggleInventory;$('close-inventory').onclick=toggleInventory;$('craft-button').onclick=craft;$('mobile-collect').onclick=collect;$('mobile-jump').onclick=()=>{if(player.position.y<.03)player.userData.jump=5};
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')collect();if(e.code==='KeyI')toggleInventory();if(e.code==='KeyC')craft();if(e.code==='KeyV')firstPerson=!firstPerson;if(e.code==='Space'&&player.position.y<.03)player.userData.jump=5});
+document.addEventListener('keyup',e=>keys[e.code]=false);
+renderer.domElement.addEventListener('click',()=>{if(innerWidth>700&&!pointerLocked)renderer.domElement.requestPointerLock?.()});
+document.addEventListener('pointerlockchange',()=>pointerLocked=document.pointerLockElement===renderer.domElement);
+document.addEventListener('mousemove',e=>{if(pointerLocked){yaw-=e.movementX*.0022;pitch=Math.max(-.9,Math.min(.45,pitch-e.movementY*.0018))}});
+let touchLook=null;renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length===1&&e.touches[0].clientX>innerWidth*.38)touchLook={x:e.touches[0].clientX,y:e.touches[0].clientY}},{passive:true});
+renderer.domElement.addEventListener('touchmove',e=>{if(!touchLook)return;const t=[...e.touches].find(v=>v.clientX>innerWidth*.38);if(t){yaw-=(t.clientX-touchLook.x)*.006;pitch=Math.max(-.9,Math.min(.45,pitch-(t.clientY-touchLook.y)*.004));touchLook={x:t.clientX,y:t.clientY}}},{passive:true});
+renderer.domElement.addEventListener('touchend',()=>touchLook=null);
+document.querySelectorAll('[data-move]').forEach(b=>{const k=b.dataset.move;const on=()=>moveTouch[k]=true,off=()=>moveTouch[k]=false;b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off)});
+let previous=performance.now(),survivalTick=0;
+function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-previous)/1000,.05);previous=now;clock=(clock+dt*1.2)%(24*60);survivalTick+=dt;
+const forward=Number(keys.KeyW||keys.ArrowUp||moveTouch.forward)-Number(keys.KeyS||keys.ArrowDown||moveTouch.back),side=Number(keys.KeyD||keys.ArrowRight||moveTouch.right)-Number(keys.KeyA||keys.ArrowLeft||moveTouch.left);
+const dir=new THREE.Vector3(side,0,-forward);if(dir.lengthSq()>0){dir.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);const speed=(keys.ShiftLeft?7.4:4.4);player.position.addScaledVector(dir,speed*dt);player.rotation.y=Math.atan2(dir.x,dir.z)}
+if(player.userData.jump){player.userData.vy=player.userData.jump;player.userData.jump=0}if(player.position.y>0||player.userData.vy>0){player.userData.vy=(player.userData.vy||0)-13*dt;player.position.y=Math.max(0,player.position.y+player.userData.vy*dt);if(player.position.y===0)player.userData.vy=0}
+cameraPivot.position.set(player.position.x,player.position.y+(firstPerson?1.95:1.65),player.position.z);const distance=firstPerson?.08:6.5;camera.position.set(cameraPivot.position.x+Math.sin(yaw)*distance,cameraPivot.position.y+Math.sin(pitch)*distance+1.0,cameraPivot.position.z+Math.cos(yaw)*distance);camera.lookAt(cameraPivot.position.x, cameraPivot.position.y+(firstPerson?0:0.15),cameraPivot.position.z);
+if(survivalTick>1){hunger=Math.max(0,hunger-.18);thirst=Math.max(0,thirst-.28);if(hunger===0||thirst===0)health=Math.max(0,health-.5);survivalTick=0;updateHud()}
+const nearest=nearResource();$('prompt').textContent=nearest?'[ E ] COLLECT '+nearest.type:'';$('prompt').classList.toggle('show',!!nearest);
+if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show')}
+const daylight=Math.max(.25,Math.sin((clock/1440)*Math.PI*2-Math.PI/2)*.65+.45);sun.intensity=1.0+daylight*1.8;scene.fog.color.setRGB(.20+.32*daylight,.27+.36*daylight,.25+.35*daylight);renderer.render(scene,camera)}
+requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.35:1.8))});
+$('loading').classList.add('hidden');$('hud').classList.remove('hidden');updateHud();inventoryUI();toast('Wilderness loaded — find supplies');
