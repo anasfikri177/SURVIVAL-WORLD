@@ -27,5 +27,37 @@ namespace SurvivalWorld
         }
 
         public int Count(string item) => items.TryGetValue(item, out int value) ? value : 0;
+
+        public void Clear()
+        {
+            items.Clear();
+        }
+
+        public void Restore(IEnumerable<InventoryEntry> entries)
+        {
+            items.Clear();
+            if (entries == null) return;
+            foreach (InventoryEntry entry in entries)
+            {
+                if (entry != null && !string.IsNullOrWhiteSpace(entry.item) && entry.count > 0)
+                    Add(entry.item, entry.count);
+            }
+        }
+
+        public InventoryEntry[] CreateSnapshot()
+        {
+            InventoryEntry[] snapshot = new InventoryEntry[items.Count];
+            int index = 0;
+            foreach (KeyValuePair<string, int> item in items)
+                snapshot[index++] = new InventoryEntry { item = item.Key, count = item.Value };
+            return snapshot;
+        }
+    }
+
+    [System.Serializable]
+    public sealed class InventoryEntry
+    {
+        public string item;
+        public int count;
     }
 }
