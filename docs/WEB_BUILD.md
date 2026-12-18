@@ -10,7 +10,7 @@ A static host such as GitHub Pages or Vercel can serve these files. No backend i
 
 ## Included in this vertical slice
 
-- Procedural 3D forest, mountains, river, rocks, and resource pickups.
+- Procedural 3D forest, rolling noise-based terrain, mountains, river, rocks, and resource pickups.
 - Third-person camera with a first-person toggle.
 - Keyboard/mouse movement and mobile touch movement/look controls.
 - Health, hunger, thirst, day/night clock.
@@ -31,4 +31,4 @@ A static host such as GitHub Pages or Vercel can serve these files. No backend i
 
 ## Current limitations
 
-This is an early browser vertical slice, not the complete planned game. It has no multiplayer, server persistence, authored production-grade assets, collision-aware terrain, full combat, or installable native Android/Windows package. Resource and player state currently resets when the page is refreshed. The app has not yet been verified on a live static host or tested across physical devices.
+This is an early browser vertical slice, not the complete planned game. It has no multiplayer, server persistence, authored production-grade assets, collision-aware terrain, full combat, or installable native Android/Windows package. The terrain is a lightweight deterministic height field; it is not a full terrain-editing or streaming system. Resource and player state currently resets when the page is refreshed. The app has not yet been verified on a live static host or tested across physical devices.
