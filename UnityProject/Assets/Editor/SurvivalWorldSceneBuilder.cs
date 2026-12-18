@@ -33,6 +33,8 @@ public static class SurvivalWorldSceneBuilder
         player.AddComponent<SurvivorController>();
         player.AddComponent<SurvivalStats>();
         player.AddComponent<SurvivalInventory>();
+        player.AddComponent<SurvivalSaveSystem>();
+        player.AddComponent<CraftingSystem>();
         player.AddComponent<PlayerInteractor>();
         player.AddComponent<SurvivalHUD>();
 
