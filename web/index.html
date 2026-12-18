@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#101a17">
+  <meta name="description" content="SURVIVAL WORLD — a 3D browser survival prototype.">
+  <title>SURVIVAL WORLD</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game">
+    <div id="loading"><div class="loader"></div><strong>SURVIVAL WORLD</strong><span>Preparing the wilderness…</span></div>
+    <div id="hud" class="hidden">
+      <header class="topbar"><div class="brand"><span class="brand-mark">S</span><div><b>SURVIVAL WORLD</b><small>WILDERNESS PROTOCOL</small></div></div><div class="day"><span id="weather">CLEAR</span><b id="clock">08:00</b></div></header>
+      <section class="vitals">
+        <div class="vital"><span>HEALTH</span><div class="meter"><i id="health-bar" class="health"></i></div><b id="health-value">100</b></div>
+        <div class="vital"><span>HUNGER</span><div class="meter"><i id="hunger-bar" class="hunger"></i></div><b id="hunger-value">100</b></div>
+        <div class="vital"><span>THIRST</span><div class="meter"><i id="thirst-bar" class="thirst"></i></div><b id="thirst-value">100</b></div>
+      </section>
+      <div class="objective"><small>FIELD OBJECTIVE</small><b id="objective">Gather supplies to survive</b></div>
+      <div id="prompt" class="prompt"></div>
+      <div class="bottom-left"><div class="coords" id="coords">SECTOR 01 · 000 / 000</div><div class="help">WASD MOVE · SHIFT SPRINT · E COLLECT · C CRAFT · I INVENTORY</div></div>
+      <div class="bottom-right"><button id="inventory-toggle">BACKPACK <span>I</span></button><div id="inventory" class="inventory hidden"><b>FIELD PACK</b><div id="items"></div><button id="craft-button">CRAFT CAMPFIRE · 5 WOOD / 3 STONE</button><button id="close-inventory">CLOSE</button></div></div>
+      <div class="mobile-controls"><div class="stick"><button data-move="forward">▲</button><div><button data-move="left">◀</button><button data-move="back">▼</button><button data-move="right">▶</button></div></div><div class="mobile-actions"><button id="mobile-collect">E</button><button id="mobile-jump">JUMP</button></div></div>
+      <div id="toast"></div>
+    </div>
+    <div id="error" class="hidden"></div>
+  </main>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
