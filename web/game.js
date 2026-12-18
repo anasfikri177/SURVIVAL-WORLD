@@ -91,9 +91,38 @@ const keys={};let moveTouch={forward:false,back:false,left:false,right:false};le
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');toastTimer=2.2}
 function updateHud(){for(const [k,v] of Object.entries({health,hunger,thirst})){$(k+'-bar').style.width=Math.max(0,v)+'%';$(k+'-value').textContent=Math.round(v)}$('clock').textContent=String(Math.floor(clock/60)%24).padStart(2,'0')+':'+String(Math.floor(clock%60)).padStart(2,'0');$('coords').textContent='SECTOR 01 · '+String(Math.round(player.position.x)).padStart(3,'0')+' / '+String(Math.round(player.position.z)).padStart(3,'0')}
 function inventoryUI(){$('items').innerHTML=Object.entries(inventory).map(([k,v])=>'<div class="item"><span>'+k+'</span><b>'+v+'</b></div>').join('')}
+const SAVE_KEY='survival-world-browser-save-v1';
+let saveClock=0;
+function saveGame(){
+  try{
+    const data={version:1,position:{x:player.position.x,z:player.position.z},inventory:{...inventory},health,hunger,thirst,clock,firstPerson,
+      collected:resources.map((r,index)=>r.taken?index:-1).filter(index=>index>=0)};
+    localStorage.setItem(SAVE_KEY,JSON.stringify(data));
+    return true;
+  }catch(error){console.warn('SURVIVAL WORLD: save unavailable',error);return false}
+}
+function loadGame(){
+  try{
+    const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;
+    const data=JSON.parse(raw);if(!data||data.version!==1)return false;
+    if(data.position&&Number.isFinite(data.position.x)&&Number.isFinite(data.position.z)){
+      player.position.set(THREE.MathUtils.clamp(data.position.x,-115,115),0,THREE.MathUtils.clamp(data.position.z,-115,115));
+      player.position.y=terrainHeight(player.position.x,player.position.z);
+    }
+    for(const key of Object.keys(inventory))if(Number.isFinite(data.inventory?.[key]))inventory[key]=Math.max(0,Math.floor(data.inventory[key]));
+    for(const key of ['health','hunger','thirst'])if(Number.isFinite(data[key]))window[key]=THREE.MathUtils.clamp(data[key],0,100);
+    health=Number.isFinite(data.health)?THREE.MathUtils.clamp(data.health,0,100):health;
+    hunger=Number.isFinite(data.hunger)?THREE.MathUtils.clamp(data.hunger,0,100):hunger;
+    thirst=Number.isFinite(data.thirst)?THREE.MathUtils.clamp(data.thirst,0,100):thirst;
+    if(Number.isFinite(data.clock))clock=((data.clock%1440)+1440)%1440;
+    if(typeof data.firstPerson==='boolean')firstPerson=data.firstPerson;
+    if(Array.isArray(data.collected))for(const index of data.collected){if(Number.isInteger(index)&&resources[index]){resources[index].taken=true;resources[index].group.visible=false}}
+    return true;
+  }catch(error){console.warn('SURVIVAL WORLD: save could not be loaded',error);return false}
+}
 function nearResource(){let best=null,dist=3.2;for(const r of resources){if(r.taken)continue;const d=player.position.distanceTo(r.position);if(d<dist){dist=d;best=r}}return best}
-function collect(){const r=nearResource();if(!r){toast('No resources nearby');return}r.taken=true;r.group.visible=false;inventory[r.type]=(inventory[r.type]||0)+1;if(r.type==='BERRY')hunger=Math.min(100,hunger+8);toast(r.type+' collected');inventoryUI();updateHud()}
-function craft(){if(inventory.WOOD<5||inventory.STONE<3){toast('Need 5 wood and 3 stone');return}inventory.WOOD-=5;inventory.STONE-=3;inventory.CAMPFIRE++;toast('Campfire kit crafted');inventoryUI()}
+function collect(){const r=nearResource();if(!r){toast('No resources nearby');return}r.taken=true;r.group.visible=false;inventory[r.type]=(inventory[r.type]||0)+1;if(r.type==='BERRY')hunger=Math.min(100,hunger+8);toast(r.type+' collected');inventoryUI();updateHud();saveGame()}
+function craft(){if(inventory.WOOD<5||inventory.STONE<3){toast('Need 5 wood and 3 stone');return}inventory.WOOD-=5;inventory.STONE-=3;inventory.CAMPFIRE++;toast('Campfire kit crafted');inventoryUI();saveGame()}
 function toggleInventory(){const p=$('inventory');p.classList.toggle('hidden');inventoryUI()}
 $('inventory-toggle').onclick=toggleInventory;$('close-inventory').onclick=toggleInventory;$('craft-button').onclick=craft;$('mobile-collect').onclick=collect;$('mobile-jump').onclick=()=>{if(player.position.y<.03)player.userData.jump=5};
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')collect();if(e.code==='KeyI')toggleInventory();if(e.code==='KeyC')craft();if(e.code==='KeyV')firstPerson=!firstPerson;if(e.code==='Space'&&player.position.y<.03)player.userData.jump=5});
@@ -106,15 +135,18 @@ renderer.domElement.addEventListener('touchmove',e=>{if(!touchLook)return;const 
 renderer.domElement.addEventListener('touchend',()=>touchLook=null);
 document.querySelectorAll('[data-move]').forEach(b=>{const k=b.dataset.move;const on=()=>moveTouch[k]=true,off=()=>moveTouch[k]=false;b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off)});
 let previous=performance.now(),survivalTick=0;
-function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-previous)/1000,.05);previous=now;clock=(clock+dt*1.2)%(24*60);survivalTick+=dt;
+function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-previous)/1000,.05);previous=now;clock=(clock+dt*1.2)%(24*60);survivalTick+=dt;saveClock+=dt;if(saveClock>=8){saveClock=0;saveGame()}
 const forward=Number(keys.KeyW||keys.ArrowUp||moveTouch.forward)-Number(keys.KeyS||keys.ArrowDown||moveTouch.back),side=Number(keys.KeyD||keys.ArrowRight||moveTouch.right)-Number(keys.KeyA||keys.ArrowLeft||moveTouch.left);
 const dir=new THREE.Vector3(side,0,-forward);if(dir.lengthSq()>0){dir.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);const speed=(keys.ShiftLeft?7.4:4.4);const step=dir.multiplyScalar(speed*dt);const nextX=player.position.x+step.x,nextZ=player.position.z+step.z;const blocked=(x,z)=>obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.radius+.42);if(!blocked(nextX,player.position.z))player.position.x=nextX;if(!blocked(player.position.x,nextZ))player.position.z=nextZ;player.rotation.y=Math.atan2(dir.x,dir.z)}
 const groundY=terrainHeight(player.position.x,player.position.z);if(player.userData.jump&&!player.userData.airborne){player.userData.vy=player.userData.jump;player.userData.jump=0;player.userData.airborne=true}if(player.userData.airborne){player.userData.vy=(player.userData.vy||0)-13*dt;player.position.y+=player.userData.vy*dt;if(player.position.y<=groundY){player.position.y=groundY;player.userData.vy=0;player.userData.airborne=false}}if(!player.userData.airborne)player.position.y=groundY;cameraPivot.position.set(player.position.x,player.position.y+(firstPerson?1.88:1.55),player.position.z);const distance=firstPerson?.08:7.8;const cameraTarget=new THREE.Vector3(cameraPivot.position.x+Math.sin(yaw)*distance,cameraPivot.position.y+(firstPerson?0:2.35+Math.sin(pitch)*2.0),cameraPivot.position.z+Math.cos(yaw)*distance);camera.position.lerp(cameraTarget,1-Math.exp(-dt*9));camera.lookAt(cameraPivot.position.x,cameraPivot.position.y+(firstPerson?0:0.35),cameraPivot.position.z);
 updateWildlife(dt);
-if(survivalTick>1){hunger=Math.max(0,hunger-.18);thirst=Math.max(0,thirst-.28);if(hunger===0||thirst===0)health=Math.max(0,health-.5);survivalTick=0;updateHud()}
+if(survivalTick>1){hunger=Math.max(0,hunger-.18);thirst=Math.max(0,thirst-.28);if(hunger===0||thirst===0)health=Math.max(0,health-.5);survivalTick=0;updateHud();saveGame()}
 const nearest=nearResource();$('prompt').textContent=nearest?'[ E ] COLLECT '+nearest.type:'';$('prompt').classList.toggle('show',!!nearest);
 if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show')}
 const daylight=Math.max(.25,Math.sin((clock/1440)*Math.PI*2-Math.PI/2)*.65+.45);sun.intensity=1.0+daylight*1.8;scene.fog.color.setRGB(.20+.32*daylight,.27+.36*daylight,.25+.35*daylight);renderer.render(scene,camera)}
+loadGame();
+addEventListener('pagehide',saveGame);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveGame()});
 requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.35:1.8))});
 $('loading').classList.add('hidden');$('hud').classList.remove('hidden');updateHud();inventoryUI();toast('Wilderness loaded — find supplies');
