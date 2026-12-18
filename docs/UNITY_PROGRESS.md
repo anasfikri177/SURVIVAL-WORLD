@@ -52,3 +52,17 @@ These are source changes committed to GitHub. They have **not** been compiled or
 - The generated starter scene now attaches the interaction component to the survivor.
 
 This remains uncompiled and untested in the Unity Editor; play-mode validation is still required.
+
+## Persistence and crafting milestone
+
+- Added inventory snapshot/restore support for local save data.
+- Added a versioned JSON save file under Unity's persistent data directory.
+- Save/load controls: F5 saves and F9 loads; saved progress loads automatically on startup.
+- Added periodic autosave and save hooks when the application pauses or quits.
+- Added prototype recipes: C crafts a Campfire Kit (5 Wood + 3 Stone); B crafts a Bandage (3 Berries).
+- Updated the HUD with collection and crafting control hints.
+- Wired save and crafting components into the generated starter scene.
+
+### Scope and verification
+
+The save file currently stores health, hunger, thirst, and inventory only. It does not persist resource depletion or world/base state. Crafting produces inventory items only; placeable campfires and bandage-use behavior are not implemented yet. Files were committed and fetched from GitHub to verify repository contents, but Unity compilation and play-mode testing have not been performed.
