@@ -41,3 +41,14 @@ These are source changes committed to GitHub. They have **not** been compiled or
 4. Add resource prompts, interaction feedback, inventory UI, and save/load.
 5. Add terrain shaping, streaming, water, weather, and wildlife.
 6. Profile Windows and Android separately before increasing world scale.
+
+## Interaction milestone
+
+- Added a player-centered interaction raycast with a contextual collection prompt.
+- Resource colliders are resolved through parent objects, so child collider layouts are supported.
+- Resource collection is now triggered by the player interactor rather than every resource polling keyboard input.
+- Berry pickup restores a small amount of hunger as well as adding berries to the backpack.
+- Inventory now rejects invalid additions and supports safe item removal.
+- The generated starter scene now attaches the interaction component to the survivor.
+
+This remains uncompiled and untested in the Unity Editor; play-mode validation is still required.
