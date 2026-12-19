@@ -86,7 +86,31 @@ const cap=new THREE.Mesh(new THREE.CylinderGeometry(.24,.25,.13,12),mat(0x303c32
 for(const side of [-1,1]){capsule(player,.105,.62,cloth,side*.43,1.35,0);capsule(player,.12,.58,pants,side*.15,.48,0);capsule(player,.14,.18,boots,side*.15,.13,.06)}
 const backpack=new THREE.Mesh(new THREE.BoxGeometry(.48,.65,.24),mat(0x62543a));backpack.position.set(0,1.35,.27);player.add(backpack);
 const cameraPivot=new THREE.Object3D();scene.add(cameraPivot);let yaw=0,pitch=-.18,firstPerson=false;
-const inventory={WOOD:0,STONE:0,BERRY:0,CAMPFIRE:0};let health=100,hunger=100,thirst=100,clock=8*60,toastTimer=0;
+const inventory={WOOD:0,STONE:0,BERRY:0,BANDAGE:0,CAMPFIRE:0};
+const campfires=[];
+function createCampfire(x,z){
+  const group=new THREE.Group();group.position.set(x,terrainHeight(x,z),z);
+  const logMat=mat(0x493629),emberMat=new THREE.MeshStandardMaterial({color:0xff6b22,emissive:0xff3b08,emissiveIntensity:2.2,roughness:.8});
+  for(let i=0;i<3;i++){const log=new THREE.Mesh(new THREE.CylinderGeometry(.09,.11,1.05,7),logMat);log.rotation.z=Math.PI/2;log.rotation.y=i*Math.PI/3;log.position.y=.12;log.castShadow=true;group.add(log)}
+  const flame=new THREE.Mesh(new THREE.ConeGeometry(.24,.82,7),emberMat);flame.position.y=.58;group.add(flame);
+  const glow=new THREE.PointLight(0xff8a42,1.35,9,2);glow.position.y=.75;group.add(glow);
+  world.add(group);campfires.push({group,x,z});return group;
+}
+function craftBandage(){
+  if(inventory.BERRY<3){toast('Need 3 berries for a bandage');return}
+  inventory.BERRY-=3;inventory.BANDAGE++;toast('Bandage crafted');inventoryUI();saveGame();
+}
+function useBandage(){
+  if(inventory.BANDAGE<1){toast('No bandages — craft one with 3 berries');return}
+  if(health>=100){toast('Health is already full');return}
+  inventory.BANDAGE--;health=Math.min(100,health+35);toast('Bandage used · +35 health');inventoryUI();updateHud();saveGame();
+}
+function placeCampfire(){
+  if(inventory.CAMPFIRE<1){toast('Craft a campfire kit first');return}
+  const x=THREE.MathUtils.clamp(player.position.x+Math.sin(player.rotation.y)*2.2,-115,115);
+  const z=THREE.MathUtils.clamp(player.position.z+Math.cos(player.rotation.y)*2.2,-115,115);
+  createCampfire(x,z);inventory.CAMPFIRE--;toast('Campfire placed');inventoryUI();saveGame();
+}let health=100,hunger=100,thirst=100,clock=8*60,toastTimer=0;
 const keys={};let moveTouch={forward:false,back:false,left:false,right:false};let pointerLocked=false;
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');toastTimer=2.2}
 function updateHud(){for(const [k,v] of Object.entries({health,hunger,thirst})){$(k+'-bar').style.width=Math.max(0,v)+'%';$(k+'-value').textContent=Math.round(v)}$('clock').textContent=String(Math.floor(clock/60)%24).padStart(2,'0')+':'+String(Math.floor(clock%60)).padStart(2,'0');$('coords').textContent='SECTOR 01 · '+String(Math.round(player.position.x)).padStart(3,'0')+' / '+String(Math.round(player.position.z)).padStart(3,'0')}
