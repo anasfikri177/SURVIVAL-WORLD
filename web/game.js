@@ -167,8 +167,19 @@ function updateCharacterAnimation(dt,moving){
   if(u.landingTime>0){u.landingTime=Math.max(0,u.landingTime-dt);const squash=Math.sin((u.landingTime/.22)*Math.PI)*.08;torso.scale.y=1-squash}
 }
 const cameraPivot=new THREE.Object3D();scene.add(cameraPivot);let yaw=0,pitch=-.18,firstPerson=false;
-const inventory={WOOD:0,STONE:0,BERRY:0,BANDAGE:0,CAMPFIRE:0};
+const inventory={WOOD:0,STONE:0,BERRY:0,BANDAGE:0,CAMPFIRE:0,SHELTER:0};
 const campfires=[];
+const shelters=[];
+let warmth=100;
+function createShelter(x,z){
+  const group=new THREE.Group();group.position.set(x,terrainHeight(x,z),z);
+  const wood=mat(0x624a32),thatch=mat(0x756044);
+  for(const side of [-1,1]){const post=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,2.25,6),wood);post.position.set(side*.95,1.05,0);post.castShadow=true;group.add(post)}
+  const ridge=new THREE.Mesh(new THREE.CylinderGeometry(.08,.1,2.65,6),wood);ridge.rotation.z=Math.PI/2;ridge.position.set(0,2.1,0);group.add(ridge);
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(2.8,.16,2.25),thatch);roof.position.set(0,1.95,-.12);roof.rotation.x=-.38;roof.castShadow=true;roof.receiveShadow=true;group.add(roof);
+  const back=new THREE.Mesh(new THREE.BoxGeometry(2.65,1.9,.12),wood);back.position.set(0,.95,-1.02);group.add(back);
+  world.add(group);shelters.push({group,x,z});return group;
+}
 function createCampfire(x,z){
   const group=new THREE.Group();group.position.set(x,terrainHeight(x,z),z);
   const logMat=mat(0x493629),emberMat=new THREE.MeshStandardMaterial({color:0xff6b22,emissive:0xff3b08,emissiveIntensity:2.2,roughness:.8});
@@ -176,6 +187,17 @@ function createCampfire(x,z){
   const flame=new THREE.Mesh(new THREE.ConeGeometry(.24,.82,7),emberMat);flame.position.y=.58;group.add(flame);
   const glow=new THREE.PointLight(0xff8a42,1.35,9,2);glow.position.y=.75;group.add(glow);
   world.add(group);campfires.push({group,x,z});return group;
+}
+function craftShelter(){
+  if(inventory.WOOD<10||inventory.STONE<6){toast('Need 10 wood and 6 stone');return}
+  inventory.WOOD-=10;inventory.STONE-=6;inventory.SHELTER++;toast('Lean-to shelter kit crafted');inventoryUI();saveGame();
+}
+function placeShelter(){
+  if(inventory.SHELTER<1){toast('Craft a shelter kit first');return}
+  if(shelters.length>=8){toast('Shelter limit reached');return}
+  const x=THREE.MathUtils.clamp(player.position.x+Math.sin(player.rotation.y)*3.5,-112,112);
+  const z=THREE.MathUtils.clamp(player.position.z+Math.cos(player.rotation.y)*3.5,-112,112);
+  createShelter(x,z);inventory.SHELTER--;toast('Shelter built · stay dry and warm');inventoryUI();saveGame();
 }
 function craftBandage(){
   if(inventory.BERRY<3){toast('Need 3 berries for a bandage');return}
@@ -194,14 +216,14 @@ function placeCampfire(){
 }let health=100,hunger=100,thirst=100,stamina=100,clock=8*60,toastTimer=0,exhaustionNotified=false;
 const keys={};let moveTouch={forward:false,back:false,left:false,right:false};let pointerLocked=false;
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');toastTimer=2.2}
-function updateHud(){for(const [k,v] of Object.entries({health,hunger,thirst,stamina})){$(k+'-bar').style.width=Math.max(0,v)+'%';$(k+'-value').textContent=Math.round(v)}$('clock').textContent=String(Math.floor(clock/60)%24).padStart(2,'0')+':'+String(Math.floor(clock%60)).padStart(2,'0');$('coords').textContent='SECTOR 01 · '+String(Math.round(player.position.x)).padStart(3,'0')+' / '+String(Math.round(player.position.z)).padStart(3,'0')}
+function updateHud(){for(const [k,v] of Object.entries({health,hunger,thirst,stamina,warmth})){$(k+'-bar').style.width=Math.max(0,v)+'%';$(k+'-value').textContent=Math.round(v)}$('clock').textContent=String(Math.floor(clock/60)%24).padStart(2,'0')+':'+String(Math.floor(clock%60)).padStart(2,'0');$('coords').textContent='SECTOR 01 · '+String(Math.round(player.position.x)).padStart(3,'0')+' / '+String(Math.round(player.position.z)).padStart(3,'0')}
 function inventoryUI(){$('items').innerHTML=Object.entries(inventory).map(([k,v])=>'<div class="item"><span>'+k+'</span><b>'+v+'</b></div>').join('')}
 const SAVE_KEY='survival-world-browser-save-v1';
 let saveClock=0;
 function saveGame(){
   try{
     const data={version:1,position:{x:player.position.x,z:player.position.z},inventory:{...inventory},health,hunger,thirst,stamina,clock,firstPerson,
-      collected:resources.map((r,index)=>r.taken?index:-1).filter(index=>index>=0),campfires:campfires.map(c=>({x:c.x,z:c.z}))};
+      collected:resources.map((r,index)=>r.taken?index:-1).filter(index=>index>=0),campfires:campfires.map(c=>({x:c.x,z:c.z})),shelters:shelters.map(s=>({x:s.x,z:s.z})),warmth};
     localStorage.setItem(SAVE_KEY,JSON.stringify(data));
     return true;
   }catch(error){console.warn('SURVIVAL WORLD: save unavailable',error);return false}
@@ -219,10 +241,12 @@ function loadGame(){
     hunger=Number.isFinite(data.hunger)?THREE.MathUtils.clamp(data.hunger,0,100):hunger;
     thirst=Number.isFinite(data.thirst)?THREE.MathUtils.clamp(data.thirst,0,100):thirst;
     stamina=Number.isFinite(data.stamina)?THREE.MathUtils.clamp(data.stamina,0,100):stamina;
+    warmth=Number.isFinite(data.warmth)?THREE.MathUtils.clamp(data.warmth,0,100):warmth;
     if(Number.isFinite(data.clock))clock=((data.clock%1440)+1440)%1440;
     if(typeof data.firstPerson==='boolean')firstPerson=data.firstPerson;
     if(Array.isArray(data.collected))for(const index of data.collected){if(Number.isInteger(index)&&resources[index]){resources[index].taken=true;resources[index].group.visible=false}}
     if(Array.isArray(data.campfires))for(const fire of data.campfires){if(Number.isFinite(fire?.x)&&Number.isFinite(fire?.z)&&campfires.length<20)createCampfire(THREE.MathUtils.clamp(fire.x,-115,115),THREE.MathUtils.clamp(fire.z,-115,115))}
+    if(Array.isArray(data.shelters))for(const shelter of data.shelters){if(Number.isFinite(shelter?.x)&&Number.isFinite(shelter?.z)&&shelters.length<8)createShelter(THREE.MathUtils.clamp(shelter.x,-115,115),THREE.MathUtils.clamp(shelter.z,-115,115))}
     return true;
   }catch(error){console.warn('SURVIVAL WORLD: save could not be loaded',error);return false}
 }
@@ -230,7 +254,7 @@ function nearResource(){let best=null,dist=3.2;for(const r of resources){if(r.ta
 function collect(){if(nearRiver()){if(thirst>=100){toast('You are not thirsty');return}playCharacterAction('drink');thirst=Math.min(100,thirst+38);toast('Fresh water · +38 thirst');updateHud();saveGame();return}playCharacterAction('collect');const r=nearResource();if(!r){toast('No resources nearby');return}r.taken=true;r.group.visible=false;inventory[r.type]=(inventory[r.type]||0)+1;if(r.type==='BERRY')hunger=Math.min(100,hunger+8);toast(r.type+' collected');inventoryUI();updateHud();saveGame()}
 function craft(){if(inventory.WOOD<5||inventory.STONE<3){toast('Need 5 wood and 3 stone');return}inventory.WOOD-=5;inventory.STONE-=3;inventory.CAMPFIRE++;toast('Campfire kit crafted');inventoryUI();saveGame()}
 function toggleInventory(){const p=$('inventory');p.classList.toggle('hidden');inventoryUI()}
-$('inventory-toggle').onclick=toggleInventory;$('close-inventory').onclick=toggleInventory;$('craft-button').onclick=craft;$('bandage-button').onclick=craftBandage;$('use-bandage-button').onclick=useBandage;$('place-fire-button').onclick=placeCampfire;$('mobile-collect').onclick=collect;$('mobile-jump').onclick=()=>{if(player.position.y<.03)player.userData.jump=5};$('mobile-heal').onclick=useBandage;
+$('inventory-toggle').onclick=toggleInventory;$('close-inventory').onclick=toggleInventory;$('craft-button').onclick=craft;$('bandage-button').onclick=craftBandage;$('use-bandage-button').onclick=useBandage;$('place-fire-button').onclick=placeCampfire;$('craft-shelter-button').onclick=craftShelter;$('place-shelter-button').onclick=placeShelter;$('mobile-collect').onclick=collect;$('mobile-jump').onclick=()=>{if(player.position.y<.03)player.userData.jump=5};$('mobile-heal').onclick=useBandage;
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')collect();if(e.code==='KeyI')toggleInventory();if(e.code==='KeyC')craft();if(e.code==='KeyH')useBandage();if(e.code==='KeyF')placeCampfire();if(e.code==='KeyV')firstPerson=!firstPerson;if(e.code==='Space'&&player.position.y<.03)player.userData.jump=5});
 document.addEventListener('keyup',e=>keys[e.code]=false);
 renderer.domElement.addEventListener('click',()=>{if(innerWidth>700&&!pointerLocked)renderer.domElement.requestPointerLock?.()});
@@ -252,7 +276,20 @@ updateCharacterAnimation(dt,isMoving);
 updateWildlife(dt);
 updateWeather(dt);
 for(const glint of waterGlints){glint.phase+=dt*1.8;glint.mesh.position.y=glint.baseY+Math.sin(glint.phase)*.045;glint.mesh.scale.x=.7+(.5+.5*Math.sin(glint.phase*1.4))*.8;glint.mesh.material.opacity=.2+(.5+.5*Math.sin(glint.phase))*.32}
-if(survivalTick>1){hunger=Math.max(0,hunger-.18);thirst=Math.max(0,thirst-.28);if(hunger===0||thirst===0)health=Math.max(0,health-.5);if(campfires.some(f=>Math.hypot(f.x-player.position.x,f.z-player.position.z)<5))health=Math.min(100,health+.25);survivalTick=0;updateHud();saveGame()}
+if(survivalTick>1){
+  hunger=Math.max(0,hunger-.18);thirst=Math.max(0,thirst-.28);
+  const hour=clock/60,isNight=hour<6||hour>=19;
+  const nearFire=campfires.some(f=>Math.hypot(f.x-player.position.x,f.z-player.position.z)<6);
+  const sheltered=shelters.some(s=>Math.hypot(s.x-player.position.x,s.z-player.position.z)<3.2);
+  if(isNight||weather==='rain')warmth=Math.max(0,warmth-(isNight?.55:.22));
+  else warmth=Math.min(100,warmth+.28);
+  if(nearFire)warmth=Math.min(100,warmth+2.4);
+  if(sheltered)warmth=Math.min(100,warmth+(weather==='rain'?1.1:.65));
+  if(hunger===0||thirst===0)health=Math.max(0,health-.5);
+  if(warmth<20)health=Math.max(0,health-.25);
+  if(nearFire)health=Math.min(100,health+.25);
+  survivalTick=0;updateHud();saveGame()
+}
 const nearest=nearResource(),atWater=nearRiver();$('prompt').textContent=atWater?'[ E ] DRINK FRESH WATER':nearest?'[ E ] COLLECT '+nearest.type:'';$('prompt').classList.toggle('show',!!nearest||atWater);
 if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show')}
 const daylight=Math.max(.25,Math.sin((clock/1440)*Math.PI*2-Math.PI/2)*.65+.45);$('weather').textContent=weather==='rain'?'RAIN':'CLEAR';sun.intensity=(1.0+daylight*1.8)*(1-weatherBlend*.42);scene.fog.density=.012+weatherBlend*.007;scene.fog.color.setRGB(.20+.32*daylight-weatherBlend*.025,.27+.36*daylight-weatherBlend*.005,.25+.35*daylight);rainMaterial.opacity=.25+weatherBlend*.28;renderer.render(scene,camera)}
