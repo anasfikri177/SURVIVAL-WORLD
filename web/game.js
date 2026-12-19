@@ -77,14 +77,39 @@ function updateWildlife(dt){
     g.children.forEach((part,index)=>{if([5,6,9,10].includes(index))part.rotation.x=Math.sin(animal.phase+index)*.22});
   }
 }
-// Survivor model.
+// Survivor model with articulated pivots for procedural character animation.
 const player=new THREE.Group();scene.add(player);const skin=mat(0x986e50),cloth=mat(0x34443b),vest=mat(0x252e29),pants=mat(0x30342e),boots=mat(0x171b18);
 function capsule(parent,r,h,material,x,y,z){const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,h,4,8),material);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m}
-capsule(player,.34,1.05,cloth,0,1.15,0);capsule(player,.24,.58,vest,0,1.28,-.08);capsule(player,.22,.23,skin,0,2.02,0);
+const torso=capsule(player,.34,1.05,cloth,0,1.15,0);
+capsule(player,.24,.58,vest,0,1.28,-.08);
 const head=new THREE.Mesh(new THREE.SphereGeometry(.25,12,10),skin);head.position.y=2.02;player.add(head);
 const cap=new THREE.Mesh(new THREE.CylinderGeometry(.24,.25,.13,12),mat(0x303c32));cap.position.set(0,2.25,0);player.add(cap);
-for(const side of [-1,1]){capsule(player,.105,.62,cloth,side*.43,1.35,0);capsule(player,.12,.58,pants,side*.15,.48,0);capsule(player,.14,.18,boots,side*.15,.13,.06)}
+const limbPivots={arms:[],legs:[]};
+for(const side of [-1,1]){
+  const arm=new THREE.Group();arm.position.set(side*.38,1.72,0);player.add(arm);
+  capsule(arm,.105,.62,cloth,0,-.34,0);
+  const hand=capsule(arm,.075,.12,skin,0,-.68,-.015);
+  limbPivots.arms.push({pivot:arm,side});
+  const leg=new THREE.Group();leg.position.set(side*.15,.72,0);player.add(leg);
+  capsule(leg,.12,.58,pants,0,-.28,0);
+  capsule(leg,.14,.18,boots,0,-.62,.06);
+  limbPivots.legs.push({pivot:leg,side});
+}
 const backpack=new THREE.Mesh(new THREE.BoxGeometry(.48,.65,.24),mat(0x62543a));backpack.position.set(0,1.35,.27);player.add(backpack);
+player.userData.animTime=0;player.userData.actionTime=0;
+function playCharacterAction(){player.userData.actionTime=.65}
+function updateCharacterAnimation(dt,moving){
+  const u=player.userData;u.animTime+=dt*(moving?(keys.ShiftLeft?12:8):2.2);
+  const t=u.animTime,air=u.airborne;
+  const swing=moving?Math.sin(t)*.62:0;
+  limbPivots.legs.forEach(({pivot,side},i)=>{pivot.rotation.x=air?-.35:swing*(i===0?1:-1);});
+  limbPivots.arms.forEach(({pivot,side},i)=>{pivot.rotation.x=air?.35:swing*(i===0?-1:1);});
+  const idle=Math.sin(t)*.018;
+  torso.scale.y=1+(moving?0:idle);
+  head.rotation.x=Math.sin(t*.55)*.025;
+  player.position.y+=(moving&&!air?Math.abs(Math.sin(t*2))*.035:0);
+  if(u.actionTime>0){u.actionTime=Math.max(0,u.actionTime-dt);limbPivots.arms[0].pivot.rotation.x=-1.0*(u.actionTime/.65);}
+}
 const cameraPivot=new THREE.Object3D();scene.add(cameraPivot);let yaw=0,pitch=-.18,firstPerson=false;
 const inventory={WOOD:0,STONE:0,BERRY:0,BANDAGE:0,CAMPFIRE:0};
 const campfires=[];
@@ -146,7 +171,7 @@ function loadGame(){
   }catch(error){console.warn('SURVIVAL WORLD: save could not be loaded',error);return false}
 }
 function nearResource(){let best=null,dist=3.2;for(const r of resources){if(r.taken)continue;const d=player.position.distanceTo(r.position);if(d<dist){dist=d;best=r}}return best}
-function collect(){const r=nearResource();if(!r){toast('No resources nearby');return}r.taken=true;r.group.visible=false;inventory[r.type]=(inventory[r.type]||0)+1;if(r.type==='BERRY')hunger=Math.min(100,hunger+8);toast(r.type+' collected');inventoryUI();updateHud();saveGame()}
+function collect(){playCharacterAction();const r=nearResource();if(!r){toast('No resources nearby');return}r.taken=true;r.group.visible=false;inventory[r.type]=(inventory[r.type]||0)+1;if(r.type==='BERRY')hunger=Math.min(100,hunger+8);toast(r.type+' collected');inventoryUI();updateHud();saveGame()}
 function craft(){if(inventory.WOOD<5||inventory.STONE<3){toast('Need 5 wood and 3 stone');return}inventory.WOOD-=5;inventory.STONE-=3;inventory.CAMPFIRE++;toast('Campfire kit crafted');inventoryUI();saveGame()}
 function toggleInventory(){const p=$('inventory');p.classList.toggle('hidden');inventoryUI()}
 $('inventory-toggle').onclick=toggleInventory;$('close-inventory').onclick=toggleInventory;$('craft-button').onclick=craft;$('bandage-button').onclick=craftBandage;$('use-bandage-button').onclick=useBandage;$('place-fire-button').onclick=placeCampfire;$('mobile-collect').onclick=collect;$('mobile-jump').onclick=()=>{if(player.position.y<.03)player.userData.jump=5};$('mobile-heal').onclick=useBandage;
@@ -164,7 +189,7 @@ function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-prev
 const forward=Number(keys.KeyW||keys.ArrowUp||moveTouch.forward)-Number(keys.KeyS||keys.ArrowDown||moveTouch.back),side=Number(keys.KeyD||keys.ArrowRight||moveTouch.right)-Number(keys.KeyA||keys.ArrowLeft||moveTouch.left);
 const dir=new THREE.Vector3(side,0,-forward);if(dir.lengthSq()>0){dir.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);const speed=(keys.ShiftLeft?7.4:4.4);const step=dir.multiplyScalar(speed*dt);const nextX=player.position.x+step.x,nextZ=player.position.z+step.z;const blocked=(x,z)=>obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.radius+.42);if(!blocked(nextX,player.position.z))player.position.x=nextX;if(!blocked(player.position.x,nextZ))player.position.z=nextZ;player.rotation.y=Math.atan2(dir.x,dir.z)}
 const groundY=terrainHeight(player.position.x,player.position.z);if(player.userData.jump&&!player.userData.airborne){player.userData.vy=player.userData.jump;player.userData.jump=0;player.userData.airborne=true}if(player.userData.airborne){player.userData.vy=(player.userData.vy||0)-13*dt;player.position.y+=player.userData.vy*dt;if(player.position.y<=groundY){player.position.y=groundY;player.userData.vy=0;player.userData.airborne=false}}if(!player.userData.airborne)player.position.y=groundY;cameraPivot.position.set(player.position.x,player.position.y+(firstPerson?1.88:1.55),player.position.z);const distance=firstPerson?.08:7.8;const cameraTarget=new THREE.Vector3(cameraPivot.position.x+Math.sin(yaw)*distance,cameraPivot.position.y+(firstPerson?0:2.35+Math.sin(pitch)*2.0),cameraPivot.position.z+Math.cos(yaw)*distance);camera.position.lerp(cameraTarget,1-Math.exp(-dt*9));camera.lookAt(cameraPivot.position.x,cameraPivot.position.y+(firstPerson?0:0.35),cameraPivot.position.z);
-updateWildlife(dt);
+updateCharacterAnimation(dt,dir.lengthSq()>0);\nupdateWildlife(dt);
 if(survivalTick>1){hunger=Math.max(0,hunger-.18);thirst=Math.max(0,thirst-.28);if(hunger===0||thirst===0)health=Math.max(0,health-.5);if(campfires.some(f=>Math.hypot(f.x-player.position.x,f.z-player.position.z)<5))health=Math.min(100,health+.25);survivalTick=0;updateHud();saveGame()}
 const nearest=nearResource();$('prompt').textContent=nearest?'[ E ] COLLECT '+nearest.type:'';$('prompt').classList.toggle('show',!!nearest);
 if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show')}
