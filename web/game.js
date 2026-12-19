@@ -120,7 +120,7 @@ let saveClock=0;
 function saveGame(){
   try{
     const data={version:1,position:{x:player.position.x,z:player.position.z},inventory:{...inventory},health,hunger,thirst,clock,firstPerson,
-      collected:resources.map((r,index)=>r.taken?index:-1).filter(index=>index>=0)};
+      collected:resources.map((r,index)=>r.taken?index:-1).filter(index=>index>=0),campfires:campfires.map(c=>({x:c.x,z:c.z}))};
     localStorage.setItem(SAVE_KEY,JSON.stringify(data));
     return true;
   }catch(error){console.warn('SURVIVAL WORLD: save unavailable',error);return false}
@@ -141,6 +141,7 @@ function loadGame(){
     if(Number.isFinite(data.clock))clock=((data.clock%1440)+1440)%1440;
     if(typeof data.firstPerson==='boolean')firstPerson=data.firstPerson;
     if(Array.isArray(data.collected))for(const index of data.collected){if(Number.isInteger(index)&&resources[index]){resources[index].taken=true;resources[index].group.visible=false}}
+    if(Array.isArray(data.campfires))for(const fire of data.campfires){if(Number.isFinite(fire?.x)&&Number.isFinite(fire?.z)&&campfires.length<20)createCampfire(THREE.MathUtils.clamp(fire.x,-115,115),THREE.MathUtils.clamp(fire.z,-115,115))}
     return true;
   }catch(error){console.warn('SURVIVAL WORLD: save could not be loaded',error);return false}
 }
@@ -148,8 +149,8 @@ function nearResource(){let best=null,dist=3.2;for(const r of resources){if(r.ta
 function collect(){const r=nearResource();if(!r){toast('No resources nearby');return}r.taken=true;r.group.visible=false;inventory[r.type]=(inventory[r.type]||0)+1;if(r.type==='BERRY')hunger=Math.min(100,hunger+8);toast(r.type+' collected');inventoryUI();updateHud();saveGame()}
 function craft(){if(inventory.WOOD<5||inventory.STONE<3){toast('Need 5 wood and 3 stone');return}inventory.WOOD-=5;inventory.STONE-=3;inventory.CAMPFIRE++;toast('Campfire kit crafted');inventoryUI();saveGame()}
 function toggleInventory(){const p=$('inventory');p.classList.toggle('hidden');inventoryUI()}
-$('inventory-toggle').onclick=toggleInventory;$('close-inventory').onclick=toggleInventory;$('craft-button').onclick=craft;$('mobile-collect').onclick=collect;$('mobile-jump').onclick=()=>{if(player.position.y<.03)player.userData.jump=5};
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')collect();if(e.code==='KeyI')toggleInventory();if(e.code==='KeyC')craft();if(e.code==='KeyV')firstPerson=!firstPerson;if(e.code==='Space'&&player.position.y<.03)player.userData.jump=5});
+$('inventory-toggle').onclick=toggleInventory;$('close-inventory').onclick=toggleInventory;$('craft-button').onclick=craft;$('bandage-button').onclick=craftBandage;$('use-bandage-button').onclick=useBandage;$('place-fire-button').onclick=placeCampfire;$('mobile-collect').onclick=collect;$('mobile-jump').onclick=()=>{if(player.position.y<.03)player.userData.jump=5};$('mobile-heal').onclick=useBandage;
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')collect();if(e.code==='KeyI')toggleInventory();if(e.code==='KeyC')craft();if(e.code==='KeyH')useBandage();if(e.code==='KeyF')placeCampfire();if(e.code==='KeyV')firstPerson=!firstPerson;if(e.code==='Space'&&player.position.y<.03)player.userData.jump=5});
 document.addEventListener('keyup',e=>keys[e.code]=false);
 renderer.domElement.addEventListener('click',()=>{if(innerWidth>700&&!pointerLocked)renderer.domElement.requestPointerLock?.()});
 document.addEventListener('pointerlockchange',()=>pointerLocked=document.pointerLockElement===renderer.domElement);
@@ -164,7 +165,7 @@ const forward=Number(keys.KeyW||keys.ArrowUp||moveTouch.forward)-Number(keys.Key
 const dir=new THREE.Vector3(side,0,-forward);if(dir.lengthSq()>0){dir.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);const speed=(keys.ShiftLeft?7.4:4.4);const step=dir.multiplyScalar(speed*dt);const nextX=player.position.x+step.x,nextZ=player.position.z+step.z;const blocked=(x,z)=>obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.radius+.42);if(!blocked(nextX,player.position.z))player.position.x=nextX;if(!blocked(player.position.x,nextZ))player.position.z=nextZ;player.rotation.y=Math.atan2(dir.x,dir.z)}
 const groundY=terrainHeight(player.position.x,player.position.z);if(player.userData.jump&&!player.userData.airborne){player.userData.vy=player.userData.jump;player.userData.jump=0;player.userData.airborne=true}if(player.userData.airborne){player.userData.vy=(player.userData.vy||0)-13*dt;player.position.y+=player.userData.vy*dt;if(player.position.y<=groundY){player.position.y=groundY;player.userData.vy=0;player.userData.airborne=false}}if(!player.userData.airborne)player.position.y=groundY;cameraPivot.position.set(player.position.x,player.position.y+(firstPerson?1.88:1.55),player.position.z);const distance=firstPerson?.08:7.8;const cameraTarget=new THREE.Vector3(cameraPivot.position.x+Math.sin(yaw)*distance,cameraPivot.position.y+(firstPerson?0:2.35+Math.sin(pitch)*2.0),cameraPivot.position.z+Math.cos(yaw)*distance);camera.position.lerp(cameraTarget,1-Math.exp(-dt*9));camera.lookAt(cameraPivot.position.x,cameraPivot.position.y+(firstPerson?0:0.35),cameraPivot.position.z);
 updateWildlife(dt);
-if(survivalTick>1){hunger=Math.max(0,hunger-.18);thirst=Math.max(0,thirst-.28);if(hunger===0||thirst===0)health=Math.max(0,health-.5);survivalTick=0;updateHud();saveGame()}
+if(survivalTick>1){hunger=Math.max(0,hunger-.18);thirst=Math.max(0,thirst-.28);if(hunger===0||thirst===0)health=Math.max(0,health-.5);if(campfires.some(f=>Math.hypot(f.x-player.position.x,f.z-player.position.z)<5))health=Math.min(100,health+.25);survivalTick=0;updateHud();saveGame()}
 const nearest=nearResource();$('prompt').textContent=nearest?'[ E ] COLLECT '+nearest.type:'';$('prompt').classList.toggle('show',!!nearest);
 if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show')}
 const daylight=Math.max(.25,Math.sin((clock/1440)*Math.PI*2-Math.PI/2)*.65+.45);sun.intensity=1.0+daylight*1.8;scene.fog.color.setRGB(.20+.32*daylight,.27+.36*daylight,.25+.35*daylight);renderer.render(scene,camera)}
