@@ -191,16 +191,16 @@ function placeCampfire(){
   const x=THREE.MathUtils.clamp(player.position.x+Math.sin(player.rotation.y)*2.2,-115,115);
   const z=THREE.MathUtils.clamp(player.position.z+Math.cos(player.rotation.y)*2.2,-115,115);
   createCampfire(x,z);inventory.CAMPFIRE--;toast('Campfire placed');inventoryUI();saveGame();
-}let health=100,hunger=100,thirst=100,clock=8*60,toastTimer=0;
+}let health=100,hunger=100,thirst=100,stamina=100,clock=8*60,toastTimer=0,exhaustionNotified=false;
 const keys={};let moveTouch={forward:false,back:false,left:false,right:false};let pointerLocked=false;
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');toastTimer=2.2}
-function updateHud(){for(const [k,v] of Object.entries({health,hunger,thirst})){$(k+'-bar').style.width=Math.max(0,v)+'%';$(k+'-value').textContent=Math.round(v)}$('clock').textContent=String(Math.floor(clock/60)%24).padStart(2,'0')+':'+String(Math.floor(clock%60)).padStart(2,'0');$('coords').textContent='SECTOR 01 · '+String(Math.round(player.position.x)).padStart(3,'0')+' / '+String(Math.round(player.position.z)).padStart(3,'0')}
+function updateHud(){for(const [k,v] of Object.entries({health,hunger,thirst,stamina})){$(k+'-bar').style.width=Math.max(0,v)+'%';$(k+'-value').textContent=Math.round(v)}$('clock').textContent=String(Math.floor(clock/60)%24).padStart(2,'0')+':'+String(Math.floor(clock%60)).padStart(2,'0');$('coords').textContent='SECTOR 01 · '+String(Math.round(player.position.x)).padStart(3,'0')+' / '+String(Math.round(player.position.z)).padStart(3,'0')}
 function inventoryUI(){$('items').innerHTML=Object.entries(inventory).map(([k,v])=>'<div class="item"><span>'+k+'</span><b>'+v+'</b></div>').join('')}
 const SAVE_KEY='survival-world-browser-save-v1';
 let saveClock=0;
 function saveGame(){
   try{
-    const data={version:1,position:{x:player.position.x,z:player.position.z},inventory:{...inventory},health,hunger,thirst,clock,firstPerson,
+    const data={version:1,position:{x:player.position.x,z:player.position.z},inventory:{...inventory},health,hunger,thirst,stamina,clock,firstPerson,
       collected:resources.map((r,index)=>r.taken?index:-1).filter(index=>index>=0),campfires:campfires.map(c=>({x:c.x,z:c.z}))};
     localStorage.setItem(SAVE_KEY,JSON.stringify(data));
     return true;
@@ -218,6 +218,7 @@ function loadGame(){
     health=Number.isFinite(data.health)?THREE.MathUtils.clamp(data.health,0,100):health;
     hunger=Number.isFinite(data.hunger)?THREE.MathUtils.clamp(data.hunger,0,100):hunger;
     thirst=Number.isFinite(data.thirst)?THREE.MathUtils.clamp(data.thirst,0,100):thirst;
+    stamina=Number.isFinite(data.stamina)?THREE.MathUtils.clamp(data.stamina,0,100):stamina;
     if(Number.isFinite(data.clock))clock=((data.clock%1440)+1440)%1440;
     if(typeof data.firstPerson==='boolean')firstPerson=data.firstPerson;
     if(Array.isArray(data.collected))for(const index of data.collected){if(Number.isInteger(index)&&resources[index]){resources[index].taken=true;resources[index].group.visible=false}}
@@ -242,16 +243,19 @@ document.querySelectorAll('[data-move]').forEach(b=>{const k=b.dataset.move;cons
 let previous=performance.now(),survivalTick=0;
 function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-previous)/1000,.05);previous=now;clock=(clock+dt*1.2)%(24*60);survivalTick+=dt;saveClock+=dt;if(saveClock>=8){saveClock=0;saveGame()}
 const forward=Number(keys.KeyW||keys.ArrowUp||moveTouch.forward)-Number(keys.KeyS||keys.ArrowDown||moveTouch.back),side=Number(keys.KeyD||keys.ArrowRight||moveTouch.right)-Number(keys.KeyA||keys.ArrowLeft||moveTouch.left);
-const dir=new THREE.Vector3(side,0,-forward);if(dir.lengthSq()>0){dir.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);const speed=(keys.ShiftLeft?7.4:4.4);const step=dir.multiplyScalar(speed*dt);const nextX=player.position.x+step.x,nextZ=player.position.z+step.z;const blocked=(x,z)=>obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.radius+.42);if(!blocked(nextX,player.position.z))player.position.x=nextX;if(!blocked(player.position.x,nextZ))player.position.z=nextZ;player.rotation.y=Math.atan2(dir.x,dir.z)}
+const dir=new THREE.Vector3(side,0,-forward);if(dir.lengthSq()>0){dir.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);const sprinting=!!keys.ShiftLeft&&stamina>1;const speed=(sprinting?7.4:4.4);const step=dir.multiplyScalar(speed*dt);const nextX=player.position.x+step.x,nextZ=player.position.z+step.z;const blocked=(x,z)=>obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.radius+.42);if(!blocked(nextX,player.position.z))player.position.x=nextX;if(!blocked(player.position.x,nextZ))player.position.z=nextZ;player.rotation.y=Math.atan2(dir.x,dir.z)}
 const groundY=terrainHeight(player.position.x,player.position.z);if(player.userData.jump&&!player.userData.airborne){player.userData.vy=player.userData.jump;player.userData.jump=0;player.userData.airborne=true}if(player.userData.airborne){player.userData.vy=(player.userData.vy||0)-13*dt;player.position.y+=player.userData.vy*dt;if(player.position.y<=groundY){player.position.y=groundY;player.userData.vy=0;player.userData.airborne=false}}if(!player.userData.airborne)player.position.y=groundY;cameraPivot.position.set(player.position.x,player.position.y+(firstPerson?1.88:1.55),player.position.z);const distance=firstPerson?.08:7.8;const cameraTarget=new THREE.Vector3(cameraPivot.position.x+Math.sin(yaw)*distance,cameraPivot.position.y+(firstPerson?0:2.35+Math.sin(pitch)*2.0),cameraPivot.position.z+Math.cos(yaw)*distance);camera.position.lerp(cameraTarget,1-Math.exp(-dt*9));camera.lookAt(cameraPivot.position.x,cameraPivot.position.y+(firstPerson?0:0.35),cameraPivot.position.z);
-updateCharacterAnimation(dt,dir.lengthSq()>0);
+const isMoving=dir.lengthSq()>0;const sprintingNow=isMoving&&!!keys.ShiftLeft&&stamina>1;
+if(sprintingNow){stamina=Math.max(0,stamina-23*dt);if(stamina===0&&!exhaustionNotified){toast('Exhausted — catch your breath');exhaustionNotified=true}}
+else{stamina=Math.min(100,stamina+16*dt);if(stamina>25)exhaustionNotified=false}
+updateCharacterAnimation(dt,isMoving);
 updateWildlife(dt);
 updateWeather(dt);
 for(const glint of waterGlints){glint.phase+=dt*1.8;glint.mesh.position.y=glint.baseY+Math.sin(glint.phase)*.045;glint.mesh.scale.x=.7+(.5+.5*Math.sin(glint.phase*1.4))*.8;glint.mesh.material.opacity=.2+(.5+.5*Math.sin(glint.phase))*.32}
 if(survivalTick>1){hunger=Math.max(0,hunger-.18);thirst=Math.max(0,thirst-.28);if(hunger===0||thirst===0)health=Math.max(0,health-.5);if(campfires.some(f=>Math.hypot(f.x-player.position.x,f.z-player.position.z)<5))health=Math.min(100,health+.25);survivalTick=0;updateHud();saveGame()}
 const nearest=nearResource(),atWater=nearRiver();$('prompt').textContent=atWater?'[ E ] DRINK FRESH WATER':nearest?'[ E ] COLLECT '+nearest.type:'';$('prompt').classList.toggle('show',!!nearest||atWater);
 if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show')}
-const daylight=Math.max(.25,Math.sin((clock/1440)*Math.PI*2-Math.PI/2)*.65+.45);sun.intensity=(1.0+daylight*1.8)*(1-weatherBlend*.42);scene.fog.density=.012+weatherBlend*.007;scene.fog.color.setRGB(.20+.32*daylight-weatherBlend*.025,.27+.36*daylight-weatherBlend*.005,.25+.35*daylight);rainMaterial.opacity=.25+weatherBlend*.28;renderer.render(scene,camera)}
+const daylight=Math.max(.25,Math.sin((clock/1440)*Math.PI*2-Math.PI/2)*.65+.45);$('weather').textContent=weather==='rain'?'RAIN':'CLEAR';sun.intensity=(1.0+daylight*1.8)*(1-weatherBlend*.42);scene.fog.density=.012+weatherBlend*.007;scene.fog.color.setRGB(.20+.32*daylight-weatherBlend*.025,.27+.36*daylight-weatherBlend*.005,.25+.35*daylight);rainMaterial.opacity=.25+weatherBlend*.28;renderer.render(scene,camera)}
 loadGame();
 addEventListener('pagehide',saveGame);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveGame()});
