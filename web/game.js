@@ -43,7 +43,7 @@ for(let i=0;i<70;i++){const a=Math.random()*Math.PI*2,r=7+Math.random()*88;rock(
 for(let i=0;i<34;i++){const a=Math.random()*Math.PI*2,r=5+Math.random()*37;node(i%3===0?'BERRY':i%3===1?'WOOD':'STONE',Math.cos(a)*r,Math.sin(a)*r)}
 // Winding river, with a translucent surface and pebble banks.
 const riverPts=[];for(let i=0;i<9;i++)riverPts.push(new THREE.Vector3(-105+i*27,terrainHeight(-105+i*27,Math.sin(i*.82)*10+18)+.16,Math.sin(i*.82)*10+18));
-const riverCurve=new THREE.CatmullRomCurve3(riverPts);const riverGeo=new THREE.BufferGeometry().setFromPoints(riverCurve.getPoints(100));
+const riverCurve=new THREE.CatmullRomCurve3(riverPts);const riverSamples=riverCurve.getPoints(120);function nearRiver(){let best=Infinity;for(const p of riverSamples){const d=(p.x-player.position.x)**2+(p.z-player.position.z)**2;if(d<best)best=d}return best<6.5*6.5}const riverGeo=new THREE.BufferGeometry().setFromPoints(riverCurve.getPoints(100));
 const riverLine=new THREE.Mesh(new THREE.TubeGeometry(riverCurve,100,3.2,8,false),waterMat);riverLine.position.y=.02;world.add(riverLine);
 for(let i=0;i<18;i++){const p=riverCurve.getPoint(i/18);rock(p.x+4,p.z+3,.35+Math.random()*.45);rock(p.x-4,p.z-3,.3+Math.random()*.4)}
 // Distant mountain silhouettes.
@@ -207,7 +207,7 @@ function loadGame(){
   }catch(error){console.warn('SURVIVAL WORLD: save could not be loaded',error);return false}
 }
 function nearResource(){let best=null,dist=3.2;for(const r of resources){if(r.taken)continue;const d=player.position.distanceTo(r.position);if(d<dist){dist=d;best=r}}return best}
-function collect(){playCharacterAction('collect');const r=nearResource();if(!r){toast('No resources nearby');return}r.taken=true;r.group.visible=false;inventory[r.type]=(inventory[r.type]||0)+1;if(r.type==='BERRY')hunger=Math.min(100,hunger+8);toast(r.type+' collected');inventoryUI();updateHud();saveGame()}
+function collect(){if(nearRiver()){if(thirst>=100){toast('You are not thirsty');return}playCharacterAction('heal');thirst=Math.min(100,thirst+38);toast('Fresh water collected · +38 thirst');updateHud();saveGame();return}playCharacterAction('collect');const r=nearResource();if(!r){toast('No resources nearby');return}r.taken=true;r.group.visible=false;inventory[r.type]=(inventory[r.type]||0)+1;if(r.type==='BERRY')hunger=Math.min(100,hunger+8);toast(r.type+' collected');inventoryUI();updateHud();saveGame()}
 function craft(){if(inventory.WOOD<5||inventory.STONE<3){toast('Need 5 wood and 3 stone');return}inventory.WOOD-=5;inventory.STONE-=3;inventory.CAMPFIRE++;toast('Campfire kit crafted');inventoryUI();saveGame()}
 function toggleInventory(){const p=$('inventory');p.classList.toggle('hidden');inventoryUI()}
 $('inventory-toggle').onclick=toggleInventory;$('close-inventory').onclick=toggleInventory;$('craft-button').onclick=craft;$('bandage-button').onclick=craftBandage;$('use-bandage-button').onclick=useBandage;$('place-fire-button').onclick=placeCampfire;$('mobile-collect').onclick=collect;$('mobile-jump').onclick=()=>{if(player.position.y<.03)player.userData.jump=5};$('mobile-heal').onclick=useBandage;
@@ -228,7 +228,7 @@ const groundY=terrainHeight(player.position.x,player.position.z);if(player.userD
 updateCharacterAnimation(dt,dir.lengthSq()>0);
 updateWildlife(dt);
 if(survivalTick>1){hunger=Math.max(0,hunger-.18);thirst=Math.max(0,thirst-.28);if(hunger===0||thirst===0)health=Math.max(0,health-.5);if(campfires.some(f=>Math.hypot(f.x-player.position.x,f.z-player.position.z)<5))health=Math.min(100,health+.25);survivalTick=0;updateHud();saveGame()}
-const nearest=nearResource();$('prompt').textContent=nearest?'[ E ] COLLECT '+nearest.type:'';$('prompt').classList.toggle('show',!!nearest);
+const nearest=nearResource(),atWater=nearRiver();$('prompt').textContent=atWater?'[ E ] DRINK FRESH WATER':nearest?'[ E ] COLLECT '+nearest.type:'';$('prompt').classList.toggle('show',!!nearest||atWater);
 if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show')}
 const daylight=Math.max(.25,Math.sin((clock/1440)*Math.PI*2-Math.PI/2)*.65+.45);sun.intensity=1.0+daylight*1.8;scene.fog.color.setRGB(.20+.32*daylight,.27+.36*daylight,.25+.35*daylight);renderer.render(scene,camera)}
 loadGame();
