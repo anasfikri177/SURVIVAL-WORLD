@@ -42,6 +42,22 @@ for(let i=0;i<210;i++){const a=Math.random()*Math.PI*2,r=12+Math.random()*95;con
 for(let i=0;i<70;i++){const a=Math.random()*Math.PI*2,r=7+Math.random()*88;rock(Math.cos(a)*r,Math.sin(a)*r,.25+Math.random()*.55)}
 for(let i=0;i<34;i++){const a=Math.random()*Math.PI*2,r=5+Math.random()*37;node(i%3===0?'BERRY':i%3===1?'WOOD':'STONE',Math.cos(a)*r,Math.sin(a)*r)}
 // Winding river, with a translucent surface and pebble banks.
+// Dynamic weather: lightweight rain streaks that follow the survivor.
+const rainCount=220,rainPositions=new Float32Array(rainCount*6),rainVelocity=new Float32Array(rainCount);
+for(let i=0;i<rainCount;i++){const x=(Math.random()-.5)*42,z=(Math.random()-.5)*42,y=Math.random()*22,k=i*6;rainPositions[k]=x;rainPositions[k+1]=y;rainPositions[k+2]=z;rainPositions[k+3]=x-.12;rainPositions[k+4]=y-.75;rainPositions[k+5]=z-.04;rainVelocity[i]=10+Math.random()*8}
+const rainGeometry=new THREE.BufferGeometry();rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
+const rainMaterial=new THREE.LineBasicMaterial({color:0xb9d5df,transparent:true,opacity:.48});
+const rain=new THREE.LineSegments(rainGeometry,rainMaterial);rain.visible=false;scene.add(rain);
+let weather='clear',weatherTimer=0,weatherBlend=0;
+function setWeather(next){if(weather===next)return;weather=next;rain.visible=weather==='rain';toast(weather==='rain'?'Rain is moving into the forest':'The rain has cleared')}
+function updateWeather(dt){
+ weatherTimer+=dt;if(weatherTimer>105){weatherTimer=0;setWeather(weather==='clear'?'rain':'clear')}
+ weatherBlend=THREE.MathUtils.damp(weatherBlend,weather==='rain'?1:0,1.1,dt);
+ if(rain.visible){rain.position.set(player.position.x,player.position.y,player.position.z);const p=rainGeometry.attributes.position.array;
+  for(let i=0;i<rainCount;i++){const k=i*6;p[k+1]-=rainVelocity[i]*dt;p[k+4]-=rainVelocity[i]*dt;if(p[k+1]<-1){const x=(Math.random()-.5)*42,z=(Math.random()-.5)*42,y=15+Math.random()*9;p[k]=x;p[k+1]=y;p[k+2]=z;p[k+3]=x-.12;p[k+4]=y-.75;p[k+5]=z-.04}}
+  rainGeometry.attributes.position.needsUpdate=true;
+ }
+}
 const riverPts=[];for(let i=0;i<9;i++)riverPts.push(new THREE.Vector3(-105+i*27,terrainHeight(-105+i*27,Math.sin(i*.82)*10+18)+.16,Math.sin(i*.82)*10+18));
 const riverCurve=new THREE.CatmullRomCurve3(riverPts);const riverSamples=riverCurve.getPoints(120);function nearRiver(){let best=Infinity;for(const p of riverSamples){const d=(p.x-player.position.x)**2+(p.z-player.position.z)**2;if(d<best)best=d}return best<6.5*6.5}const riverGeo=new THREE.BufferGeometry().setFromPoints(riverCurve.getPoints(100));
 const riverLine=new THREE.Mesh(new THREE.TubeGeometry(riverCurve,100,3.2,8,false),waterMat);riverLine.position.y=.02;world.add(riverLine);
@@ -230,11 +246,12 @@ const dir=new THREE.Vector3(side,0,-forward);if(dir.lengthSq()>0){dir.normalize(
 const groundY=terrainHeight(player.position.x,player.position.z);if(player.userData.jump&&!player.userData.airborne){player.userData.vy=player.userData.jump;player.userData.jump=0;player.userData.airborne=true}if(player.userData.airborne){player.userData.vy=(player.userData.vy||0)-13*dt;player.position.y+=player.userData.vy*dt;if(player.position.y<=groundY){player.position.y=groundY;player.userData.vy=0;player.userData.airborne=false}}if(!player.userData.airborne)player.position.y=groundY;cameraPivot.position.set(player.position.x,player.position.y+(firstPerson?1.88:1.55),player.position.z);const distance=firstPerson?.08:7.8;const cameraTarget=new THREE.Vector3(cameraPivot.position.x+Math.sin(yaw)*distance,cameraPivot.position.y+(firstPerson?0:2.35+Math.sin(pitch)*2.0),cameraPivot.position.z+Math.cos(yaw)*distance);camera.position.lerp(cameraTarget,1-Math.exp(-dt*9));camera.lookAt(cameraPivot.position.x,cameraPivot.position.y+(firstPerson?0:0.35),cameraPivot.position.z);
 updateCharacterAnimation(dt,dir.lengthSq()>0);
 updateWildlife(dt);
+updateWeather(dt);
 for(const glint of waterGlints){glint.phase+=dt*1.8;glint.mesh.position.y=glint.baseY+Math.sin(glint.phase)*.045;glint.mesh.scale.x=.7+(.5+.5*Math.sin(glint.phase*1.4))*.8;glint.mesh.material.opacity=.2+(.5+.5*Math.sin(glint.phase))*.32}
 if(survivalTick>1){hunger=Math.max(0,hunger-.18);thirst=Math.max(0,thirst-.28);if(hunger===0||thirst===0)health=Math.max(0,health-.5);if(campfires.some(f=>Math.hypot(f.x-player.position.x,f.z-player.position.z)<5))health=Math.min(100,health+.25);survivalTick=0;updateHud();saveGame()}
 const nearest=nearResource(),atWater=nearRiver();$('prompt').textContent=atWater?'[ E ] DRINK FRESH WATER':nearest?'[ E ] COLLECT '+nearest.type:'';$('prompt').classList.toggle('show',!!nearest||atWater);
 if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show')}
-const daylight=Math.max(.25,Math.sin((clock/1440)*Math.PI*2-Math.PI/2)*.65+.45);sun.intensity=1.0+daylight*1.8;scene.fog.color.setRGB(.20+.32*daylight,.27+.36*daylight,.25+.35*daylight);renderer.render(scene,camera)}
+const daylight=Math.max(.25,Math.sin((clock/1440)*Math.PI*2-Math.PI/2)*.65+.45);sun.intensity=(1.0+daylight*1.8)*(1-weatherBlend*.42);scene.fog.density=.012+weatherBlend*.007;scene.fog.color.setRGB(.20+.32*daylight-weatherBlend*.025,.27+.36*daylight-weatherBlend*.005,.25+.35*daylight);rainMaterial.opacity=.25+weatherBlend*.28;renderer.render(scene,camera)}
 loadGame();
 addEventListener('pagehide',saveGame);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveGame()});
