@@ -131,8 +131,8 @@ function updateCharacterAnimation(dt,moving){
   torso.scale.y=1+breathing;
   torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,air?-.12:(moving?(sprint?-.1:-.045):0),7,dt);
   torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,moving?-Math.sin(player.rotation.y)*.025:0,7,dt);
-  head.rotation.x=Math.sin(t*.55)*.018+(air?-.08:0);
-  head.rotation.y=Math.sin(t*.35)*.025;
+  headRig.rotation.x=Math.sin(t*.55)*.018+(air?-.08:0);
+  headRig.rotation.y=Math.sin(t*.35)*.025;
   const bob=air?0:Math.abs(Math.sin(t*2))*.045*blend;
   torso.position.y=1.15+bob+breathing;
   if(u.actionTime>0){
