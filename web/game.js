@@ -223,7 +223,7 @@ let saveClock=0;
 function saveGame(){
   try{
     const data={version:1,position:{x:player.position.x,z:player.position.z},inventory:{...inventory},health,hunger,thirst,stamina,clock,firstPerson,
-      collected:resources.map((r,index)=>r.taken?index:-1).filter(index=>index>=0),campfires:campfires.map(c=>({x:c.x,z:c.z})),shelters:shelters.map(s=>({x:s.x,z:s.z})),warmth};
+      collected:resources.map((r,index)=>r.taken?index:-1).filter(index=>index>=0),campfires:campfires.map(c=>({x:c.x,z:c.z})),shelters:shelters.map(s=>({x:s.x,z:s.z})),deerHarvested:wildlife.map((a,index)=>a.harvested?index:-1).filter(index=>index>=0),warmth};
     localStorage.setItem(SAVE_KEY,JSON.stringify(data));
     return true;
   }catch(error){console.warn('SURVIVAL WORLD: save unavailable',error);return false}
@@ -247,6 +247,7 @@ function loadGame(){
     if(Array.isArray(data.collected))for(const index of data.collected){if(Number.isInteger(index)&&resources[index]){resources[index].taken=true;resources[index].group.visible=false}}
     if(Array.isArray(data.campfires))for(const fire of data.campfires){if(Number.isFinite(fire?.x)&&Number.isFinite(fire?.z)&&campfires.length<20)createCampfire(THREE.MathUtils.clamp(fire.x,-115,115),THREE.MathUtils.clamp(fire.z,-115,115))}
     if(Array.isArray(data.shelters))for(const shelter of data.shelters){if(Number.isFinite(shelter?.x)&&Number.isFinite(shelter?.z)&&shelters.length<8)createShelter(THREE.MathUtils.clamp(shelter.x,-115,115),THREE.MathUtils.clamp(shelter.z,-115,115))}
+    if(Array.isArray(data.deerHarvested))for(const index of data.deerHarvested){if(Number.isInteger(index)&&wildlife[index]){wildlife[index].harvested=true;wildlife[index].group.visible=false}}
     return true;
   }catch(error){console.warn('SURVIVAL WORLD: save could not be loaded',error);return false}
 }
