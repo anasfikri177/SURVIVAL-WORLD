@@ -82,16 +82,31 @@ const player=new THREE.Group();scene.add(player);const skin=mat(0x986e50),cloth=
 function capsule(parent,r,h,material,x,y,z){const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,h,4,8),material);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m}
 const torso=capsule(player,.34,1.05,cloth,0,1.15,0);
 capsule(player,.24,.58,vest,0,1.28,-.08);
-const head=new THREE.Mesh(new THREE.SphereGeometry(.25,12,10),skin);head.position.y=2.02;player.add(head);
-const cap=new THREE.Mesh(new THREE.CylinderGeometry(.24,.25,.13,12),mat(0x303c32));cap.position.set(0,2.25,0);player.add(cap);
+const headRig=new THREE.Group();headRig.position.set(0,2.02,0);player.add(headRig);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.25,16,12),skin);headRig.add(head);
+const capMat=mat(0x303c32),darkFace=mat(0x211d19),eyeMat=mat(0x171512),gearMat=mat(0x8a7957);
+const cap=new THREE.Mesh(new THREE.CylinderGeometry(.24,.25,.13,12),capMat);cap.position.y=.23;headRig.add(cap);
+const brim=new THREE.Mesh(new THREE.BoxGeometry(.28,.035,.2),capMat);brim.position.set(0,.17,-.2);headRig.add(brim);
+for(const side of [-1,1]){
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(.025,8,6),eyeMat);eye.position.set(side*.09,.015,-.226);headRig.add(eye);
+  const ear=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),skin);ear.position.set(side*.245,-.015,0);headRig.add(ear);
+}
+const nose=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),skin);nose.scale.set(.75,1,.8);nose.position.set(0,-.045,-.245);headRig.add(nose);
+const collar=new THREE.Mesh(new THREE.TorusGeometry(.19,.055,6,12),vest);collar.rotation.x=Math.PI/2;collar.position.y=1.78;player.add(collar);
+const belt=new THREE.Mesh(new THREE.BoxGeometry(.58,.09,.39),gearMat);belt.position.set(0,.77,0);player.add(belt);
+const buckle=new THREE.Mesh(new THREE.BoxGeometry(.12,.1,.035),mat(0x292b25));buckle.position.set(0,.77,-.21);player.add(buckle);
+const chestStrap=new THREE.Mesh(new THREE.BoxGeometry(.075,.68,.045),gearMat);chestStrap.position.set(.13,1.32,-.22);chestStrap.rotation.z=-.18;player.add(chestStrap);
+const pouch=new THREE.Mesh(new THREE.BoxGeometry(.18,.2,.13),gearMat);pouch.position.set(-.28,1.0,-.08);player.add(pouch);
 const limbPivots={arms:[],legs:[]};
 for(const side of [-1,1]){
   const arm=new THREE.Group();arm.position.set(side*.38,1.72,0);player.add(arm);
   capsule(arm,.105,.62,cloth,0,-.34,0);
-  const hand=capsule(arm,.075,.12,skin,0,-.68,-.015);
+  const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.145,10,8),vest);shoulder.position.y=-.06;arm.add(shoulder);
+  const glove=capsule(arm,.078,.14,boots,0,-.68,-.015);
   limbPivots.arms.push({pivot:arm,side});
   const leg=new THREE.Group();leg.position.set(side*.15,.72,0);player.add(leg);
   capsule(leg,.12,.58,pants,0,-.28,0);
+  const knee=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),vest);knee.position.set(0,-.42,-.015);leg.add(knee);
   capsule(leg,.14,.18,boots,0,-.62,.06);
   limbPivots.legs.push({pivot:leg,side});
 }
