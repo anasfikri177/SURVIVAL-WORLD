@@ -96,19 +96,40 @@ for(const side of [-1,1]){
   limbPivots.legs.push({pivot:leg,side});
 }
 const backpack=new THREE.Mesh(new THREE.BoxGeometry(.48,.65,.24),mat(0x62543a));backpack.position.set(0,1.35,.27);player.add(backpack);
-player.userData.animTime=0;player.userData.actionTime=0;
-function playCharacterAction(){player.userData.actionTime=.65}
+player.userData.animTime=0;player.userData.actionTime=0;player.userData.moveBlend=0;player.userData.actionKind='collect';player.userData.wasAirborne=false;
+function playCharacterAction(kind='collect'){player.userData.actionTime=kind==='heal'?.9:.7;player.userData.actionKind=kind}
 function updateCharacterAnimation(dt,moving){
-  const u=player.userData;u.animTime+=dt*(moving?(keys.ShiftLeft?12:8):2.2);
-  const t=u.animTime,air=u.airborne;
-  const swing=moving?Math.sin(t)*.62:0;
-  limbPivots.legs.forEach(({pivot,side},i)=>{pivot.rotation.x=air?-.35:swing*(i===0?1:-1);});
-  limbPivots.arms.forEach(({pivot,side},i)=>{pivot.rotation.x=air?.35:swing*(i===0?-1:1);});
-  const idle=Math.sin(t)*.018;
-  torso.scale.y=1+(moving?0:idle);
-  head.rotation.x=Math.sin(t*.55)*.025;
-  player.position.y+=(moving&&!air?Math.abs(Math.sin(t*2))*.035:0);
-  if(u.actionTime>0){u.actionTime=Math.max(0,u.actionTime-dt);limbPivots.arms[0].pivot.rotation.x=-1.0*(u.actionTime/.65);}
+  const u=player.userData;
+  u.animTime+=dt*(keys.ShiftLeft?11.5:8.2);
+  u.moveBlend=THREE.MathUtils.damp(u.moveBlend,moving?1:0, moving?10:8,dt);
+  const t=u.animTime,air=!!u.airborne,blend=u.moveBlend;
+  const sprint=keys.ShiftLeft?1:0;
+  const gait=Math.sin(t)*(0.48+sprint*.2)*blend;
+  const opposite=Math.sin(t+Math.PI);
+  limbPivots.legs[0].pivot.rotation.x=air?-.72:gait;
+  limbPivots.legs[1].pivot.rotation.x=air?-.72:opposite*(0.48+sprint*.2)*blend;
+  limbPivots.arms[0].pivot.rotation.x=air?.8:-gait*.72;
+  limbPivots.arms[1].pivot.rotation.x=air?.8:-opposite*.72*blend;
+  limbPivots.arms[0].pivot.rotation.z=THREE.MathUtils.damp(limbPivots.arms[0].pivot.rotation.z,0,8,dt);
+  limbPivots.arms[1].pivot.rotation.z=THREE.MathUtils.damp(limbPivots.arms[1].pivot.rotation.z,0,8,dt);
+  const breathing=Math.sin(t*.9)*.012*(1-blend);
+  torso.scale.y=1+breathing;
+  torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,air?-.12:(moving?(sprint?-.1:-.045):0),7,dt);
+  torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,moving?-Math.sin(player.rotation.y)*.025:0,7,dt);
+  head.rotation.x=Math.sin(t*.55)*.018+(air?-.08:0);
+  head.rotation.y=Math.sin(t*.35)*.025;
+  const bob=air?0:Math.abs(Math.sin(t*2))*.045*blend;
+  torso.position.y=1.15+bob+breathing;
+  if(u.actionTime>0){
+    u.actionTime=Math.max(0,u.actionTime-dt);
+    const k=1-u.actionTime/(u.actionKind==='heal'?.9:.7);
+    const reach=Math.sin(Math.min(1,k*2)*Math.PI*.5);
+    limbPivots.arms[0].pivot.rotation.x=THREE.MathUtils.lerp(limbPivots.arms[0].pivot.rotation.x,u.actionKind==='heal'?-1.45:-1.1,reach);
+    if(u.actionKind==='heal')limbPivots.arms[1].pivot.rotation.x=THREE.MathUtils.lerp(limbPivots.arms[1].pivot.rotation.x,-.85,reach);
+  }
+  if(u.wasAirborne&&!air){u.landingTime=.22}
+  u.wasAirborne=air;
+  if(u.landingTime>0){u.landingTime=Math.max(0,u.landingTime-dt);const squash=Math.sin((u.landingTime/.22)*Math.PI)*.08;torso.scale.y=1-squash}
 }
 const cameraPivot=new THREE.Object3D();scene.add(cameraPivot);let yaw=0,pitch=-.18,firstPerson=false;
 const inventory={WOOD:0,STONE:0,BERRY:0,BANDAGE:0,CAMPFIRE:0};
@@ -171,7 +192,7 @@ function loadGame(){
   }catch(error){console.warn('SURVIVAL WORLD: save could not be loaded',error);return false}
 }
 function nearResource(){let best=null,dist=3.2;for(const r of resources){if(r.taken)continue;const d=player.position.distanceTo(r.position);if(d<dist){dist=d;best=r}}return best}
-function collect(){playCharacterAction();const r=nearResource();if(!r){toast('No resources nearby');return}r.taken=true;r.group.visible=false;inventory[r.type]=(inventory[r.type]||0)+1;if(r.type==='BERRY')hunger=Math.min(100,hunger+8);toast(r.type+' collected');inventoryUI();updateHud();saveGame()}
+function collect(){playCharacterAction('collect');const r=nearResource();if(!r){toast('No resources nearby');return}r.taken=true;r.group.visible=false;inventory[r.type]=(inventory[r.type]||0)+1;if(r.type==='BERRY')hunger=Math.min(100,hunger+8);toast(r.type+' collected');inventoryUI();updateHud();saveGame()}
 function craft(){if(inventory.WOOD<5||inventory.STONE<3){toast('Need 5 wood and 3 stone');return}inventory.WOOD-=5;inventory.STONE-=3;inventory.CAMPFIRE++;toast('Campfire kit crafted');inventoryUI();saveGame()}
 function toggleInventory(){const p=$('inventory');p.classList.toggle('hidden');inventoryUI()}
 $('inventory-toggle').onclick=toggleInventory;$('close-inventory').onclick=toggleInventory;$('craft-button').onclick=craft;$('bandage-button').onclick=craftBandage;$('use-bandage-button').onclick=useBandage;$('place-fire-button').onclick=placeCampfire;$('mobile-collect').onclick=collect;$('mobile-jump').onclick=()=>{if(player.position.y<.03)player.userData.jump=5};$('mobile-heal').onclick=useBandage;
