@@ -45,6 +45,8 @@ for(let i=0;i<34;i++){const a=Math.random()*Math.PI*2,r=5+Math.random()*37;node(
 const riverPts=[];for(let i=0;i<9;i++)riverPts.push(new THREE.Vector3(-105+i*27,terrainHeight(-105+i*27,Math.sin(i*.82)*10+18)+.16,Math.sin(i*.82)*10+18));
 const riverCurve=new THREE.CatmullRomCurve3(riverPts);const riverSamples=riverCurve.getPoints(120);function nearRiver(){let best=Infinity;for(const p of riverSamples){const d=(p.x-player.position.x)**2+(p.z-player.position.z)**2;if(d<best)best=d}return best<6.5*6.5}const riverGeo=new THREE.BufferGeometry().setFromPoints(riverCurve.getPoints(100));
 const riverLine=new THREE.Mesh(new THREE.TubeGeometry(riverCurve,100,3.2,8,false),waterMat);riverLine.position.y=.02;world.add(riverLine);
+const waterGlints=[];const glintMat=new THREE.MeshBasicMaterial({color:0xb9e8df,transparent:true,opacity:.42,depthWrite:false});
+for(let i=0;i<18;i++){const p=riverCurve.getPoint((i+.35)/18);const glint=new THREE.Mesh(new THREE.SphereGeometry(.075+(i%3)*.025,6,5),glintMat);glint.position.set(p.x,.2+terrainHeight(p.x,p.z),p.z);world.add(glint);waterGlints.push({mesh:glint,phase:i*.73,baseY:glint.position.y})}
 for(let i=0;i<18;i++){const p=riverCurve.getPoint(i/18);rock(p.x+4,p.z+3,.35+Math.random()*.45);rock(p.x-4,p.z-3,.3+Math.random()*.4)}
 // Distant mountain silhouettes.
 for(let i=0;i<18;i++){const a=i/18*Math.PI*2,r=125;const m=new THREE.Mesh(new THREE.ConeGeometry(12+Math.random()*14,30+Math.random()*28,6),mat(0x586b65));m.position.set(Math.cos(a)*r,18,Math.sin(a)*r);m.rotation.y=Math.random();world.add(m)}
@@ -112,7 +114,7 @@ for(const side of [-1,1]){
 }
 const backpack=new THREE.Mesh(new THREE.BoxGeometry(.48,.65,.24),mat(0x62543a));backpack.position.set(0,1.35,.27);player.add(backpack);
 player.userData.animTime=0;player.userData.actionTime=0;player.userData.moveBlend=0;player.userData.actionKind='collect';player.userData.wasAirborne=false;
-function playCharacterAction(kind='collect'){player.userData.actionTime=kind==='heal'?.9:.7;player.userData.actionKind=kind}
+function playCharacterAction(kind='collect'){player.userData.actionTime=kind==='drink'?1.15:kind==='heal'?.9:.7;player.userData.actionKind=kind}
 function updateCharacterAnimation(dt,moving){
   const u=player.userData;
   u.animTime+=dt*(keys.ShiftLeft?11.5:8.2);
@@ -139,8 +141,10 @@ function updateCharacterAnimation(dt,moving){
     u.actionTime=Math.max(0,u.actionTime-dt);
     const k=1-u.actionTime/(u.actionKind==='heal'?.9:.7);
     const reach=Math.sin(Math.min(1,k*2)*Math.PI*.5);
-    limbPivots.arms[0].pivot.rotation.x=THREE.MathUtils.lerp(limbPivots.arms[0].pivot.rotation.x,u.actionKind==='heal'?-1.45:-1.1,reach);
+    const targetArm=u.actionKind==='drink'?-1.72:u.actionKind==='heal'?-1.45:-1.1;
+    limbPivots.arms[0].pivot.rotation.x=THREE.MathUtils.lerp(limbPivots.arms[0].pivot.rotation.x,targetArm,reach);
     if(u.actionKind==='heal')limbPivots.arms[1].pivot.rotation.x=THREE.MathUtils.lerp(limbPivots.arms[1].pivot.rotation.x,-.85,reach);
+    if(u.actionKind==='drink'){headRig.rotation.x=THREE.MathUtils.lerp(headRig.rotation.x,-.22,reach);torso.rotation.x=THREE.MathUtils.lerp(torso.rotation.x,-.08,reach)}
   }
   if(u.wasAirborne&&!air){u.landingTime=.22}
   u.wasAirborne=air;
@@ -195,7 +199,6 @@ function loadGame(){
       player.position.y=terrainHeight(player.position.x,player.position.z);
     }
     for(const key of Object.keys(inventory))if(Number.isFinite(data.inventory?.[key]))inventory[key]=Math.max(0,Math.floor(data.inventory[key]));
-    for(const key of ['health','hunger','thirst'])if(Number.isFinite(data[key]))window[key]=THREE.MathUtils.clamp(data[key],0,100);
     health=Number.isFinite(data.health)?THREE.MathUtils.clamp(data.health,0,100):health;
     hunger=Number.isFinite(data.hunger)?THREE.MathUtils.clamp(data.hunger,0,100):hunger;
     thirst=Number.isFinite(data.thirst)?THREE.MathUtils.clamp(data.thirst,0,100):thirst;
@@ -207,7 +210,7 @@ function loadGame(){
   }catch(error){console.warn('SURVIVAL WORLD: save could not be loaded',error);return false}
 }
 function nearResource(){let best=null,dist=3.2;for(const r of resources){if(r.taken)continue;const d=player.position.distanceTo(r.position);if(d<dist){dist=d;best=r}}return best}
-function collect(){if(nearRiver()){if(thirst>=100){toast('You are not thirsty');return}playCharacterAction('heal');thirst=Math.min(100,thirst+38);toast('Fresh water collected · +38 thirst');updateHud();saveGame();return}playCharacterAction('collect');const r=nearResource();if(!r){toast('No resources nearby');return}r.taken=true;r.group.visible=false;inventory[r.type]=(inventory[r.type]||0)+1;if(r.type==='BERRY')hunger=Math.min(100,hunger+8);toast(r.type+' collected');inventoryUI();updateHud();saveGame()}
+function collect(){if(nearRiver()){if(thirst>=100){toast('You are not thirsty');return}playCharacterAction('drink');thirst=Math.min(100,thirst+38);toast('Fresh water · +38 thirst');updateHud();saveGame();return}playCharacterAction('collect');const r=nearResource();if(!r){toast('No resources nearby');return}r.taken=true;r.group.visible=false;inventory[r.type]=(inventory[r.type]||0)+1;if(r.type==='BERRY')hunger=Math.min(100,hunger+8);toast(r.type+' collected');inventoryUI();updateHud();saveGame()}
 function craft(){if(inventory.WOOD<5||inventory.STONE<3){toast('Need 5 wood and 3 stone');return}inventory.WOOD-=5;inventory.STONE-=3;inventory.CAMPFIRE++;toast('Campfire kit crafted');inventoryUI();saveGame()}
 function toggleInventory(){const p=$('inventory');p.classList.toggle('hidden');inventoryUI()}
 $('inventory-toggle').onclick=toggleInventory;$('close-inventory').onclick=toggleInventory;$('craft-button').onclick=craft;$('bandage-button').onclick=craftBandage;$('use-bandage-button').onclick=useBandage;$('place-fire-button').onclick=placeCampfire;$('mobile-collect').onclick=collect;$('mobile-jump').onclick=()=>{if(player.position.y<.03)player.userData.jump=5};$('mobile-heal').onclick=useBandage;
@@ -227,6 +230,7 @@ const dir=new THREE.Vector3(side,0,-forward);if(dir.lengthSq()>0){dir.normalize(
 const groundY=terrainHeight(player.position.x,player.position.z);if(player.userData.jump&&!player.userData.airborne){player.userData.vy=player.userData.jump;player.userData.jump=0;player.userData.airborne=true}if(player.userData.airborne){player.userData.vy=(player.userData.vy||0)-13*dt;player.position.y+=player.userData.vy*dt;if(player.position.y<=groundY){player.position.y=groundY;player.userData.vy=0;player.userData.airborne=false}}if(!player.userData.airborne)player.position.y=groundY;cameraPivot.position.set(player.position.x,player.position.y+(firstPerson?1.88:1.55),player.position.z);const distance=firstPerson?.08:7.8;const cameraTarget=new THREE.Vector3(cameraPivot.position.x+Math.sin(yaw)*distance,cameraPivot.position.y+(firstPerson?0:2.35+Math.sin(pitch)*2.0),cameraPivot.position.z+Math.cos(yaw)*distance);camera.position.lerp(cameraTarget,1-Math.exp(-dt*9));camera.lookAt(cameraPivot.position.x,cameraPivot.position.y+(firstPerson?0:0.35),cameraPivot.position.z);
 updateCharacterAnimation(dt,dir.lengthSq()>0);
 updateWildlife(dt);
+for(const glint of waterGlints){glint.phase+=dt*1.8;glint.mesh.position.y=glint.baseY+Math.sin(glint.phase)*.045;glint.mesh.scale.x=.7+(.5+.5*Math.sin(glint.phase*1.4))*.8;glint.mesh.material.opacity=.2+(.5+.5*Math.sin(glint.phase))*.32}
 if(survivalTick>1){hunger=Math.max(0,hunger-.18);thirst=Math.max(0,thirst-.28);if(hunger===0||thirst===0)health=Math.max(0,health-.5);if(campfires.some(f=>Math.hypot(f.x-player.position.x,f.z-player.position.z)<5))health=Math.min(100,health+.25);survivalTick=0;updateHud();saveGame()}
 const nearest=nearResource(),atWater=nearRiver();$('prompt').textContent=atWater?'[ E ] DRINK FRESH WATER':nearest?'[ E ] COLLECT '+nearest.type:'';$('prompt').classList.toggle('show',!!nearest||atWater);
 if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show')}
