@@ -86,7 +86,7 @@ for(let i=0;i<7;i++){const a=Math.random()*Math.PI*2,r=22+Math.random()*72;creat
 function updateWildlife(dt){
   for(const animal of wildlife){
     const g=animal.group,dx=g.position.x-player.position.x,dz=g.position.z-player.position.z,distance=Math.hypot(dx,dz);
-    if(distance<11&&distance>.01){animal.heading=Math.atan2(dx,dz);animal.speed=4.2}
+    if(distance<8.5&&distance>.01){animal.heading=Math.atan2(dx,dz);animal.speed=4.2}
     else{animal.turn-=dt;if(animal.turn<=0){animal.heading+=(Math.random()-.5)*1.5;animal.turn=1.5+Math.random()*3}animal.speed=.55}
     g.position.x=THREE.MathUtils.clamp(g.position.x+Math.sin(animal.heading)*animal.speed*dt,-115,115);
     g.position.z=THREE.MathUtils.clamp(g.position.z+Math.cos(animal.heading)*animal.speed*dt,-115,115);
@@ -167,7 +167,7 @@ function updateCharacterAnimation(dt,moving){
   if(u.landingTime>0){u.landingTime=Math.max(0,u.landingTime-dt);const squash=Math.sin((u.landingTime/.22)*Math.PI)*.08;torso.scale.y=1-squash}
 }
 const cameraPivot=new THREE.Object3D();scene.add(cameraPivot);let yaw=0,pitch=-.18,firstPerson=false;
-const inventory={WOOD:0,STONE:0,BERRY:0,BANDAGE:0,CAMPFIRE:0,SHELTER:0};
+const inventory={WOOD:0,STONE:0,BERRY:0,MEAT:0,HIDE:0,BANDAGE:0,CAMPFIRE:0,SHELTER:0};
 const campfires=[];
 const shelters=[];
 let warmth=100;
@@ -251,11 +251,14 @@ function loadGame(){
   }catch(error){console.warn('SURVIVAL WORLD: save could not be loaded',error);return false}
 }
 function nearResource(){let best=null,dist=3.2;for(const r of resources){if(r.taken)continue;const d=player.position.distanceTo(r.position);if(d<dist){dist=d;best=r}}return best}
-function collect(){if(nearRiver()){if(thirst>=100){toast('You are not thirsty');return}playCharacterAction('drink');thirst=Math.min(100,thirst+38);toast('Fresh water · +38 thirst');updateHud();saveGame();return}playCharacterAction('collect');const r=nearResource();if(!r){toast('No resources nearby');return}r.taken=true;r.group.visible=false;inventory[r.type]=(inventory[r.type]||0)+1;if(r.type==='BERRY')hunger=Math.min(100,hunger+8);toast(r.type+' collected');inventoryUI();updateHud();saveGame()}
+function nearDeer(){let best=null,dist=2.8;for(const a of wildlife){if(a.harvested)continue;const d=Math.hypot(a.group.position.x-player.position.x,a.group.position.z-player.position.z);if(d<dist){dist=d;best=a}}return best}
+function hunt(){const animal=nearDeer();if(!animal){toast('Get closer to a deer');return}animal.harvested=true;animal.group.visible=false;inventory.MEAT+=2;inventory.HIDE+=1;playCharacterAction('collect');toast('Deer harvested · +2 meat · +1 hide');inventoryUI();saveGame()}
+function eatMeat(){if(inventory.MEAT<1){toast('No raw meat in your pack');return}if(hunger>=100){toast('You are not hungry');return}inventory.MEAT--;hunger=Math.min(100,hunger+32);toast('Raw meat eaten · +32 hunger');inventoryUI();updateHud();saveGame()}
+function collect(){if(nearRiver()){if(thirst>=100){toast('You are not thirsty');return}playCharacterAction('drink');thirst=Math.min(100,thirst+38);toast('Fresh water · +38 thirst');updateHud();saveGame();return}const animal=nearDeer();if(animal){hunt();return}playCharacterAction('collect');const r=nearResource();if(!r){toast('No resources nearby');return}r.taken=true;r.group.visible=false;inventory[r.type]=(inventory[r.type]||0)+1;if(r.type==='BERRY')hunger=Math.min(100,hunger+8);toast(r.type+' collected');inventoryUI();updateHud();saveGame()}
 function craft(){if(inventory.WOOD<5||inventory.STONE<3){toast('Need 5 wood and 3 stone');return}inventory.WOOD-=5;inventory.STONE-=3;inventory.CAMPFIRE++;toast('Campfire kit crafted');inventoryUI();saveGame()}
 function toggleInventory(){const p=$('inventory');p.classList.toggle('hidden');inventoryUI()}
-$('inventory-toggle').onclick=toggleInventory;$('close-inventory').onclick=toggleInventory;$('craft-button').onclick=craft;$('bandage-button').onclick=craftBandage;$('use-bandage-button').onclick=useBandage;$('place-fire-button').onclick=placeCampfire;$('craft-shelter-button').onclick=craftShelter;$('place-shelter-button').onclick=placeShelter;$('mobile-collect').onclick=collect;$('mobile-jump').onclick=()=>{if(player.position.y<.03)player.userData.jump=5};$('mobile-heal').onclick=useBandage;
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')collect();if(e.code==='KeyI')toggleInventory();if(e.code==='KeyC')craft();if(e.code==='KeyH')useBandage();if(e.code==='KeyF')placeCampfire();if(e.code==='KeyV')firstPerson=!firstPerson;if(e.code==='Space'&&player.position.y<.03)player.userData.jump=5});
+$('inventory-toggle').onclick=toggleInventory;$('close-inventory').onclick=toggleInventory;$('craft-button').onclick=craft;$('bandage-button').onclick=craftBandage;$('use-bandage-button').onclick=useBandage;$('place-fire-button').onclick=placeCampfire;$('craft-shelter-button').onclick=craftShelter;$('place-shelter-button').onclick=placeShelter;$('eat-meat-button').onclick=eatMeat;$('mobile-collect').onclick=collect;$('mobile-jump').onclick=()=>{if(player.position.y<.03)player.userData.jump=5};$('mobile-heal').onclick=useBandage;
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')collect();if(e.code==='KeyQ')hunt();if(e.code==='KeyI')toggleInventory();if(e.code==='KeyC')craft();if(e.code==='KeyH')useBandage();if(e.code==='KeyF')placeCampfire();if(e.code==='KeyV')firstPerson=!firstPerson;if(e.code==='Space'&&player.position.y<.03)player.userData.jump=5});
 document.addEventListener('keyup',e=>keys[e.code]=false);
 renderer.domElement.addEventListener('click',()=>{if(innerWidth>700&&!pointerLocked)renderer.domElement.requestPointerLock?.()});
 document.addEventListener('pointerlockchange',()=>pointerLocked=document.pointerLockElement===renderer.domElement);
@@ -290,7 +293,7 @@ if(survivalTick>1){
   if(nearFire)health=Math.min(100,health+.25);
   survivalTick=0;updateHud();saveGame()
 }
-const nearest=nearResource(),atWater=nearRiver();$('prompt').textContent=atWater?'[ E ] DRINK FRESH WATER':nearest?'[ E ] COLLECT '+nearest.type:'';$('prompt').classList.toggle('show',!!nearest||atWater);
+const nearest=nearResource(),atWater=nearRiver(),deerNearby=nearDeer();$('prompt').textContent=atWater?'[ E ] DRINK FRESH WATER':deerNearby?'[ E ] HARVEST DEER':nearest?'[ E ] COLLECT '+nearest.type:'';$('prompt').classList.toggle('show',!!nearest||atWater||deerNearby);
 if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show')}
 const daylight=Math.max(.25,Math.sin((clock/1440)*Math.PI*2-Math.PI/2)*.65+.45);$('weather').textContent=weather==='rain'?'RAIN':'CLEAR';sun.intensity=(1.0+daylight*1.8)*(1-weatherBlend*.42);scene.fog.density=.012+weatherBlend*.007;scene.fog.color.setRGB(.20+.32*daylight-weatherBlend*.025,.27+.36*daylight-weatherBlend*.005,.25+.35*daylight);rainMaterial.opacity=.25+weatherBlend*.28;renderer.render(scene,camera)}
 loadGame();
